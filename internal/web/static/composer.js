@@ -52,14 +52,15 @@ async function status() {
     $('notify').checked = targets.includes('person');
     const others = targets.filter((t) => t !== 'person');
     $('notify-also').textContent = others.length ? 'and ' + others.join(', ') : '';
-    $('connect').hidden = !c.context || c.context === 'local';
+    $('connect').classList.toggle('away', !c.context || c.context === 'local');
   } catch (err) {
     if (mine === round && client.state === 'live') page.fail(err);
   }
 }
 
+// A burst of turns leads to one request at a time, at a steady pace.
 function soon() {
-  if (!timer) timer = setTimeout(() => { timer = 0; status(); }, 300);
+  if (!timer) timer = setTimeout(async () => { await status(); timer = 0; }, 300);
 }
 
 function moved() {
@@ -73,8 +74,7 @@ function moved() {
   targets = [];
   $('notify').checked = false;
   $('notify-also').textContent = '';
-  $('connect').hidden = true;
-  $('stop').hidden = !now;
+  $('connect').classList.add('away');
   status();
 }
 
@@ -96,7 +96,6 @@ function notified({ session, name, text }) {
 }
 
 export function startComposer() {
-  $('stop').hidden = true;
   $('text').placeholder = 'Message a new session';
   $('composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
   $('text').addEventListener('keydown', (e) => {

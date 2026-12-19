@@ -56,7 +56,7 @@ function show() {
 }
 
 function soon() {
-  if (!timer) timer = setTimeout(() => { timer = 0; load(); }, 700);
+  if (!timer) timer = setTimeout(async () => { await load(); timer = 0; }, 700);
 }
 
 function marks() {
@@ -83,8 +83,8 @@ export function startSessions() {
 
   $('scope-clear').addEventListener('click', () => page.setFolder(''));
   page.addEventListener('folder', () => {
-    $('scope-row').hidden = !page.folder;
-    $('scope').textContent = page.folder;
+    $('scope').textContent = page.folder || 'All folders';
+    $('scope-clear').classList.toggle('away', !page.folder);
     if (page.folder) $('table').setAttribute('p-under', page.folder);
     else $('table').removeAttribute('p-under');
     marks();

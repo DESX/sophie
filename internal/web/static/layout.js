@@ -50,8 +50,16 @@ export function splitter(bar, pane, { key, axis, sign = 1, initial, min, max, co
     bar.setPointerCapture(e.pointerId);
     const from = axis === 'x' ? e.clientX : e.clientY;
     const start = size;
-    const move = (m) => apply(start + sign * ((axis === 'x' ? m.clientX : m.clientY) - from));
+    let at = from;
+    let frame = 0;
+    const draw = () => { frame = 0; apply(start + sign * (at - from)); };
+    // The pointer reports more often than the screen draws.
+    const move = (m) => {
+      at = axis === 'x' ? m.clientX : m.clientY;
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
     const up = () => {
+      if (frame) { cancelAnimationFrame(frame); draw(); }
       bar.removeEventListener('pointermove', move);
       bar.removeEventListener('pointerup', up);
       bar.removeEventListener('pointercancel', up);

@@ -18,14 +18,6 @@
   <button id="global" class="quiet">Settings</button>
   <span id="link" class="lamp" role="status" data-level="warn">Connecting</span>
 </header>
-<div id="past" class="notice" role="status" hidden>
-  <span id="past-text"></span>
-  <button id="now">Back to now</button>
-</div>
-<div id="failure" class="notice" role="alert" hidden>
-  <span></span>
-  <button>Dismiss</button>
-</div>
 
 <main id="body">
   <aside id="left" aria-label="Sessions">
@@ -37,11 +29,10 @@
       <span class="spacer"></span>
       <button id="new" data-write>New</button>
     </div>
-    <div class="row" id="scope-row" hidden>
-      <span class="dim">Folder</span>
-      <span id="scope"></span>
+    <div class="row" id="scope-row">
+      <span id="scope">All folders</span>
       <span class="spacer"></span>
-      <button id="scope-clear">All folders</button>
+      <button id="scope-clear" class="quiet away">Show all</button>
     </div>
     <div id="tree-panel" class="panel" role="tabpanel" aria-label="Tree">
       <session-tree id="tree"></session-tree>
@@ -55,17 +46,12 @@
 
   <section id="centre" aria-label="Session">
     <div id="none">
-      <p>Type a message below to start a session.</p>
-      <p id="fake-help" class="dim" hidden>The test model is connected. It replies with whatever you put between bash tags:<br>
-        <code>&lt;bash&gt;sophie chat hello; sophie done finished&lt;/bash&gt;</code></p>
+      <h2>No session picked</h2>
+      <p>Type a message below to start one, or pick one on the left.</p>
     </div>
     <div id="session" hidden>
       <bittle-status id="status"></bittle-status>
       <bittle-timing id="strip"></bittle-timing>
-      <div id="hidden-note" class="notice" hidden>
-        <span>This session is hidden from the list.</span>
-        <button id="unhide" data-write>Put it back</button>
-      </div>
       <div class="tabs" id="views" role="tablist" aria-label="Session details">
         <button role="tab" aria-controls="chat-panel">Chat</button>
         <button role="tab" aria-controls="log-panel">Full log</button>
@@ -87,15 +73,17 @@
     <bittle-approval id="approval"></bittle-approval>
     <div id="composer-bar" class="bar y" aria-label="Resize the text entry"></div>
     <form id="composer">
-      <textarea id="text" aria-label="Message" placeholder="Message" spellcheck="true"></textarea>
+      <div id="failure" role="alert" hidden><span></span><button type="button">Dismiss</button></div>
+      <textarea id="text" autofocus aria-label="Message" placeholder="Message" spellcheck="true"></textarea>
       <div class="row">
         <button class="primary" id="send" data-write>Send</button>
-        <button type="button" id="stop" data-write>Stop</button>
+        <button type="button" id="stop" data-write disabled>Stop</button>
         <label><input type="checkbox" id="notify" data-write> Notify when idle</label>
         <span id="notify-also" class="dim"></span>
         <span class="spacer"></span>
-        <button type="button" id="connect" class="quiet" data-write hidden>Connect</button>
-        <span class="dim">Enter sends, Shift+Enter adds a line</span>
+        <button type="button" id="connect" class="quiet away" data-write>Connect</button>
+        <span id="hint" class="dim">Enter sends, Shift+Enter adds a line</span>
+        <button type="button" id="now" hidden>Back to now</button>
       </div>
     </form>
   </section>
