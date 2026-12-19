@@ -1,36 +1,31 @@
-# What Sophie expects from Bittle
+# How Sophie uses Bittle
 
-Written before Bittle's own `docs/INTERFACE.md` existed. Where the two differ, Bittle's file wins and Sophie adapts; anything Sophie needs that Bittle does not offer is in [NEEDS.md](NEEDS.md).
+Bittle's `docs/INTERFACE.md` is the contract. This file says which parts Sophie relies on and where, so that a change there is easy to follow here. What is missing or unclear is in [NEEDS.md](NEEDS.md).
 
-Sophie touches Bittle in exactly two places, so a change in Bittle's API is a change in two files:
+## Go
 
-* Go: `internal/app/engine.go`
-* Browser: `internal/web/static/engine.js`
+| File | Uses |
+|---|---|
+| `main.go` | `bittle.AskpassMain` as the first line |
+| `internal/app/app.go` | `bittle.Open`, `Config`, `SetAddr`, `Close`; `web.Handler` mounted at `/bittle/`; `cli.IsCommand`, `cli.Main` |
+| `internal/app/config.go` | `bittle.DefaultFile` |
+| `internal/login/login.go` | `backend.HTTP`, `Kind`, `Method`, `Field`, `Conn`, `Credential` |
 
-## Go library
+Sophie's configuration: `App` Sophie, `Folder` `.sophie`, `Prefix` `sophie`, one kind (`http` with Sophie's login methods). Every other setting is Bittle's default.
 
-* Open an engine from a config value, get an `http.Handler`, close it. The handler serves the live API and the widget files under a prefix.
-* The config value carries: application name and version, the trak file path, the harness folder name (`.sophie`), the command prefix (`sophie`), the login methods and the clock scale.
-* With an empty config the fake backend is connected and is the default.
-* The helper commands in a session's shell reach the engine through a Bittle mechanism. If they need a binary, Sophie's binary hands its arguments to Bittle's command line.
-* Login methods are registered by the application: a name, a list of fields (name, label, secret or not), and a function that turns the entered values into a credential.
+## Browser
 
-## Live connection
+All from `/bittle/widgets/bittle.js`, in `internal/web/static/`:
 
-* One connection per page, owned by Bittle's client script. It reconnects by itself and reports its state.
-* Any view can be read live or as of a past time; a page-wide "as of" value switches every widget together. While it is set, every write is refused.
-* Operations: create a session; rename, move, hide, unhide; send a message; stop; approve, edit, reject; change a setting; log in, log out.
+| File | Uses |
+|---|---|
+| `page.js` | `client.command` |
+| `sessions.js` | `bittle-table` (`view`, `p-under`, `selected`, `select`); view `sessions` with `p.all`, `from`, `n`; events `append`, `live`, `hello`, `warp`; commands `session name`, `path`, `hide` |
+| `composer.js` | View `status`; events `append`, `notify`; commands `session start`, `send`, `stop`, `notify`, `connect` |
+| `dialogs.js` | `bittle-login` (`backend`), `bittle-connect`, `bittle-settings`; `GET backends`, `settings`; `session start`, `connect` |
+| `app.js` | `client.state`, `info`, `v`, `readOnly`; `bittle-status`, `bittle-timing`, `bittle-chat`, `bittle-settings` (`dirty`), `bittle-approval`, `bittle-ask`, `bittle-warp`, `bittle-backends` (`open`); `GET version`, `backends`; `session unhide` |
+| `style.css` | The `--bittle-*` colours |
 
-## Widgets
+## What is Sophie's own
 
-Custom elements, no build step, each usable alone:
-
-* table: source, columns, filter, sort, sticky bottom, in-place edit, gear, expandable rows, selection event
-* status bar, timing strip, settings editor, login panel, time-warp bar
-* One event-type colour scheme, as CSS custom properties.
-
-## What Sophie supplies
-
-* The binary: flags, the default paths, the listener, the printed URL.
-* The login methods.
-* The page: top bar, left pane (tree and table), centre (status, timing, tabs), composer, splitters, notification permission.
+The binary, flags, default paths, listener and printed URL; the request guard; the login methods; the page: layout, splitters, session tree, text entry, dialogs, browser notifications.
