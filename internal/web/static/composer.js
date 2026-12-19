@@ -1,11 +1,10 @@
 // The bottom of the page: text entry, Send, Stop, and notify when idle.
-import { $, client, page } from './page.js';
+import { $, client, page, paced } from './page.js';
 
 const drafts = new Map(); // session id or '' -> unsent text
 let shown = '';           // whose draft is in the box
 let targets = [];         // who hears when the picked session stops
 let round = 0;
-let timer = 0;
 let sending = false;
 
 async function send() {
@@ -59,9 +58,7 @@ async function status() {
 }
 
 // A burst of turns leads to one request at a time, at a steady pace.
-function soon() {
-  if (!timer) timer = setTimeout(async () => { await status(); timer = 0; }, 300);
-}
+const soon = paced(status, 300);
 
 function moved() {
   const box = $('text');

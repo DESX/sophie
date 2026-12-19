@@ -4,6 +4,24 @@ import { client } from '/bittle/widgets/bittle.js';
 export { client };
 export const $ = (id) => document.getElementById(id);
 
+// paced returns a function that runs `work` soon: never twice at once, never
+// more often than every `ms`, and always once more after the last call.
+export function paced(work, ms) {
+  let running = false;
+  let again = false;
+  return async function ask() {
+    again = true;
+    if (running) return;
+    running = true;
+    while (again) {
+      await new Promise((r) => setTimeout(r, ms));
+      again = false;
+      await work();
+    }
+    running = false;
+  };
+}
+
 const ID = /^s\d+$/;
 
 class Page extends EventTarget {

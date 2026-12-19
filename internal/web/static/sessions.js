@@ -1,5 +1,5 @@
 // The left pane: the session tree, the session table and the folder picked.
-import { $, client, page } from './page.js';
+import { $, client, page, paced } from './page.js';
 import { cleanPath } from './tree.js';
 import { tabs } from './layout.js';
 
@@ -8,7 +8,6 @@ const MOST = 5000; // rows in the tree; the table has no limit
 
 let rows = [];   // every session loaded, hidden ones too
 let round = 0;   // counts loads, so that a slow old answer is dropped
-let timer = 0;
 
 // isHidden tells whether a loaded session is hidden; false if not loaded.
 export const isHidden = (id) => !!rows.find((r) => r.id === id)?.hidden;
@@ -55,9 +54,7 @@ function show() {
   $('tree').rows = rows.filter((r) => !r.hidden).map(({ hidden, ...r }) => r);
 }
 
-function soon() {
-  if (!timer) timer = setTimeout(async () => { await load(); timer = 0; }, 700);
-}
+const soon = paced(load, 700);
 
 function marks() {
   $('tree').selected = page.session;
