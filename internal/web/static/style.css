@@ -151,9 +151,8 @@ session-tree .twist { width: 10px; }
 #composer { flex: none; display: flex; flex-direction: column; min-height: 0; padding: 8px; gap: 6px; background: var(--panel); }
 #composer textarea { flex: 1; min-height: 0; resize: none; }
 #composer .row { padding: 0; }
-#approval { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 45%; padding: 8px; border-top: 2px solid var(--warn); background: var(--warn-soft); }
-#approval textarea { min-height: 7em; flex: 1; font-family: var(--mono); resize: vertical; white-space: pre; }
-#approval .row { padding: 0; }
+#approval { flex: none; max-height: 45%; overflow: auto; }
+bittle-ask { flex: none; }
 
 /* Dialogs */
 dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; }
@@ -165,3 +164,23 @@ dialog .content { padding: 12px; }
 .fields .wide { grid-column: 1 / -1; }
 .hop { display: flex; gap: 6px; margin-bottom: 6px; }
 .hop input { flex: 1; min-width: 0; }
+#global-tabs { margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+#none code { display: inline-block; margin-top: 6px; padding: 6px 10px; background: var(--panel); border-radius: 5px; color: var(--text); font-family: var(--mono); user-select: all; }
+#none p { margin: 0; text-align: center; }
+
+/* Bittle's widgets take the page's colours. html:root outranks bittle.css,
+   which loads later. */
+html:root {
+  --bittle-fg: var(--text);
+  --bittle-bg: var(--bg);
+  --bittle-dim: var(--dim);
+  --bittle-line: var(--line);
+  --bittle-accent: var(--accent);
+}
+.dot[data-state=generating] { background: var(--bittle-generating); }
+.dot[data-state=waiting] { background: var(--bittle-waiting); }
+.dot[data-state=bash] { background: var(--bittle-bash); }
+.dot[data-state=watchdog] { background: var(--bittle-watchdog); }
+.dot[data-state=approval] { background: var(--bittle-approval); }
+.dot[data-state=trouble] { background: var(--bittle-trouble); }
+.dot[data-state=auditing] { background: var(--bittle-auto); }

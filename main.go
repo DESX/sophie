@@ -3,15 +3,14 @@
 package main
 
 import (
-	"fmt"
 	"os"
+
+	"bittle"
 
 	"sophie/internal/app"
 )
 
 func main() {
-	if err := app.Main(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "sophie:", err)
-		os.Exit(1)
-	}
+	bittle.AskpassMain() // must come first; see Bittle's INTERFACE.md, 1.4
+	os.Exit(app.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

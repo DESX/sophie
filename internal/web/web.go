@@ -30,6 +30,10 @@ func Handler() http.Handler {
 		// Embedded files have no modification time, so ask for a fresh copy:
 		// a new binary must never run with an old page.
 		w.Header().Set("Cache-Control", "no-store")
+		// What models and scripts write is shown as text. Should a piece of it
+		// ever reach the page as markup, this keeps it from running.
+		w.Header().Set("Content-Security-Policy",
+			"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		fsrv.ServeHTTP(w, r)
 	})
 }
