@@ -91,8 +91,7 @@ export function splitter(bar, pane, { key, axis, sign = 1, initial, min, max, co
 }
 
 // tabs wires a role=tablist whose buttons name their panel in aria-controls.
-// onShow(id) runs whenever a panel is shown.
-export function tabs(list, key, onShow = () => {}) {
+export function tabs(list, key) {
   const buttons = [...list.querySelectorAll('[role=tab]')];
   function show(id, remember = true) {
     const pick = buttons.find((b) => b.getAttribute('aria-controls') === id) || buttons[0];
@@ -102,9 +101,7 @@ export function tabs(list, key, onShow = () => {}) {
       b.tabIndex = on ? 0 : -1;
       document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
     }
-    const shown = pick.getAttribute('aria-controls');
-    if (remember) store.set(key, shown);
-    onShow(shown);
+    if (remember) store.set(key, pick.getAttribute('aria-controls'));
   }
   list.addEventListener('click', (e) => {
     const b = e.target.closest('[role=tab]');

@@ -11,3 +11,8 @@ Choices made where the plan is silent, or where it left a range.
 * **Layout is per browser.** Pane sizes, the chosen tabs and shut folders are kept in the browser's local storage, not in trak: they belong to a screen, not to the sessions.
 * **Page files are not cached.** A new binary must never run with an old page.
 * **Login methods.** Bittle's http kind brings the plain API key. Sophie adds a key in a named header, user name and password, and a key ID and secret (with a password if needed) traded for a token that expires, as a standard OAuth 2.0 token request.
+* **The page starts sessions two ways.** Typing a message with no session picked starts one from the defaults, in the picked folder. New opens a form for name, folder, backend, model, run context and working folder.
+* **One Hide button.** In the session's tab bar; for a hidden session it says Unhide. To find one again: drag the time-warp bar back, pick it, return to now, press Unhide.
+* **Connect button.** Shown for a session that does not run locally, so that its login can be asked for before a message is sent.
+* **`serve` is refused.** It is Bittle's bare test page and has no place in the application.
+* **Content security policy.** The page only runs scripts from its own address.

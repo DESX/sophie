@@ -10,17 +10,8 @@ const HOPS = [
 
 let groups; // the tabs of the settings dialog
 
-// One login panel for each backend, kept in the page once made: a panel holds
-// the key it logs in again with.
 function openLogin(name) {
-  let panel = [...$('logins').children].find((p) => p.getAttribute('backend') === name);
-  if (!panel) {
-    panel = document.createElement('bittle-login');
-    panel.setAttribute('backend', name);
-    $('logins').append(panel);
-  }
-  for (const p of $('logins').children) p.hidden = p !== panel;
-  $('login-title').textContent = name;
+  $('login').setAttribute('backend', name);
   $('login-dialog').showModal();
 }
 

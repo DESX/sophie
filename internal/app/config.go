@@ -52,7 +52,7 @@ func parseConfig(args []string, out io.Writer) (Config, []string, error) {
 	version := fs.Bool("version", false, "print the version and exit")
 	usage := func() {
 		fs.SetOutput(out)
-		fmt.Fprintf(out, "%s %s\n\nusage:\n  sophie [flags]            start and print the URL\n  sophie [flags] <command>  send a command to the running Sophie, such as session list\n\nflags:\n", Name, Version)
+		fmt.Fprintf(out, "%s %s\n\nusage:\n  sophie [flags]            start and print the URL\n  sophie [flags] <command>  send a command to the running Sophie, such as session list;\n                            sophie help lists them all, scenario and generate included\n\nflags:\n", Name, Version)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {

@@ -33,40 +33,27 @@ function writable() {
 }
 
 const HINT = $('hint').textContent;
-let warps = 0;
-async function warp() {
-  const mine = ++warps;
-  const v = client.v;
-  const past = v !== null;
+function warp() {
+  const past = client.v !== null;
   document.body.classList.toggle('past', past);
-  $('now').hidden = !past;
   $('hint').textContent = past ? 'Read only: this is the past' : HINT;
   writable();
-  hideButton();
-  if (!past) return;
-  try {
-    const { time } = await client.get('version', { v });
-    if (mine === warps) $('hint').textContent = `Read only: this is ${new Date(time).toLocaleString()}`;
-  } catch { /* the line without a time is still right */ }
 }
 
 // Centre
 
-const widgets = { 'chat-panel': 'session', 'log-panel': 'session', 'settings-panel': 'scope' };
-let panel = 'chat-panel';
+const followers = [...document.querySelectorAll('#session :is(bittle-status, bittle-timing, bittle-chat)'), $('approval')];
+const editor = document.querySelector('#settings-panel bittle-settings');
 
-// point moves a widget to the picked session. Only the tab on show follows it,
-// so a hidden log does not load a long session for nothing.
+// point moves the centre to the picked session. A widget on a tab that is not
+// shown loads nothing until it is.
 function point() {
   const id = page.session;
   $('none').hidden = !!id;
   $('session').hidden = !id;
-  const set = (el, attr) => {
-    if (!id) el.removeAttribute(attr);
-    else if (el.getAttribute(attr) !== id) el.setAttribute(attr, id);
-  };
-  for (const name of ['status', 'strip', 'approval']) set($(name), 'session');
-  set($(panel).firstElementChild, widgets[panel]);
+  const set = (el, attr) => { if (id) el.setAttribute(attr, id); else el.removeAttribute(attr); };
+  for (const el of followers) set(el, 'session');
+  set(editor, 'scope');
   writable();
   hideButton();
 }
@@ -78,19 +65,19 @@ function hideButton() {
   $('hide').textContent = isHidden() ? 'Unhide session' : 'Hide session';
 }
 
-const editor = () => $('settings-panel').firstElementChild;
+const unapplied = () => [...document.querySelectorAll('bittle-settings')].some((s) => s.dirty);
 
 function start() {
   splitter($('left-bar'), $('left'), {
     key: 'left', axis: 'x', initial: 300, min: 180, max: () => innerWidth - 320, collapsible: true,
   });
   splitter($('composer-bar'), $('composer'), {
-    key: 'composer', axis: 'y', sign: -1, initial: 130, min: 84, max: () => innerHeight * 0.6,
+    key: 'composer', axis: 'y', sign: -1, initial: 130, min: 84, max: () => innerHeight * 0.5,
   });
-  tabs($('views'), 'centre.tab', (id) => { panel = id; point(); });
+  tabs($('views'), 'centre.tab');
 
-  page.mayLeave = () => !editor().dirty || confirm('Settings were changed but not applied. Leave them?');
-  addEventListener('beforeunload', (e) => { if (editor().dirty) e.preventDefault(); });
+  page.mayLeave = () => !editor.dirty || confirm('Settings were changed but not applied. Leave them?');
+  addEventListener('beforeunload', (e) => { if (unapplied()) e.preventDefault(); });
 
   startSessions();
   startComposer();
@@ -101,7 +88,6 @@ function start() {
   $('hide').addEventListener('click', () => {
     page.run('session', isHidden() ? 'unhide' : 'hide', page.session);
   });
-  $('now').addEventListener('click', () => { client.v = null; });
   $('failure').querySelector('button').addEventListener('click', () => { $('failure').hidden = true; });
 
   client.addEventListener('state', link);
