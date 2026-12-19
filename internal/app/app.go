@@ -37,7 +37,8 @@ func Main(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 2
 	}
 	if len(rest) > 0 {
-		if !cli.IsCommand(rest[0]) {
+		// serve is Bittle's bare test page; Sophie serves its own.
+		if rest[0] == "serve" || !cli.IsCommand(rest[0]) {
 			fmt.Fprintf(errOut, "sophie: %q is not a command; see sophie -help\n", rest[0])
 			return 2
 		}
