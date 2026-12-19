@@ -20,12 +20,12 @@ All from `/bittle/widgets/bittle.js`, in `internal/web/static/`:
 | File | Uses |
 |---|---|
 | `page.js` | `client.command` |
-| `sessions.js` | `bittle-table` (`view`, `p-under`, `selected`, `select`); view `sessions` with `p.all`, `from`, `n`; events `append`, `live`, `hello`, `warp`; commands `session name`, `path`, `hide` |
-| `composer.js` | View `status`; events `append`, `notify`; commands `session start`, `send`, `stop`, `notify`, `connect` |
+| `sessions.js` | `bittle-tree` (`selected`, `folder`, `select`, `folder` event); `bittle-table` (`view`, `p-under`, `selected`, `select`); one row of view `sessions` with `p.all`, where session sN is row N; events `append`, `hello`, `warp` |
+| `composer.js` | Event `notify`; commands `session start`, `send`, `stop`, `notify`, `connect` |
 | `dialogs.js` | `bittle-login` (`backend`), `bittle-connect`, `bittle-settings`; `GET backends`, `settings`; `session start`, `connect` |
-| `app.js` | `client.state`, `info`, `v`, `readOnly`; `bittle-status`, `bittle-timing`, `bittle-chat`, `bittle-settings` (`dirty`), `bittle-approval`, `bittle-ask`, `bittle-warp`, `bittle-backends` (`open`); `GET version`, `backends`; `session unhide` |
+| `app.js` | `client.state`, `info`, `v`, `readOnly`; `bittle-status`, `bittle-timing`, `bittle-chat`, `bittle-settings` (`dirty`), `bittle-approval`, `bittle-ask`, `bittle-warp`, `bittle-backends` (`open`); `GET version`; `session hide`, `unhide` |
 | `style.css` | The `--bittle-*` colours |
 
 ## What is Sophie's own
 
-The binary, flags, default paths, listener and printed URL; the request guard; the login methods; the page: layout, splitters, session tree, text entry, dialogs, browser notifications.
+The binary, flags, default paths, listener and printed URL; the request guard; the login methods; the page: layout, splitters, text entry, dialogs, browser notifications.

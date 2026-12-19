@@ -28,6 +28,9 @@ class Page extends EventTarget {
   // The picked session's id, such as 's12', or null. Kept in the address, so a
   // reload or a bookmark returns to it.
   session = null;
+  // What the session list says about it: notify, context, hidden and more.
+  // null until it is read.
+  row = null;
   // The picked folder: new sessions go there and the table is limited to it.
   folder = '';
   // Asked before leaving a session; returning false stays.
@@ -53,12 +56,19 @@ class Page extends EventTarget {
       return false;
     }
     this.session = id;
+    this.row = null;
     if (location.hash.slice(1) !== (id || '')) history.pushState(null, '', id ? '#' + id : location.pathname);
     this.dispatchEvent(new Event('session'));
     return true;
   }
 
+  setRow(cells) {
+    this.row = cells;
+    this.dispatchEvent(new Event('row'));
+  }
+
   setFolder(path) {
+    if (path === this.folder) return;
     this.folder = path;
     this.dispatchEvent(new Event('folder'));
   }

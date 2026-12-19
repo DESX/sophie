@@ -146,21 +146,6 @@ label { cursor: pointer; }
 .panel > * { display: block; flex: 1; min-height: 0; }
 .panel.scroll { overflow: auto; display: block; padding: var(--s3); }
 
-/* Session tree */
-session-tree { display: block; overflow: auto; padding: 4px 0; }
-session-tree .folder, session-tree .session { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; }
-session-tree .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-session-tree .folder .label { font-weight: 600; }
-session-tree [aria-selected=true] { background: var(--accent-soft); }
-session-tree .drop { outline: 2px solid var(--accent); outline-offset: -2px; }
-session-tree .tag { color: var(--dim); font-size: 11px; white-space: nowrap; }
-session-tree .hide { margin-left: auto; padding: 0 6px; font-size: 11px; opacity: 0; }
-session-tree .session:hover .hide, session-tree .session:focus .hide, session-tree .hide:focus { opacity: 1; }
-session-tree input { flex: 1; min-width: 0; }
-session-tree .empty { display: block; padding: 12px; color: var(--dim); }
-session-tree .twist { width: 10px; }
-.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
-
 /* Centre. The strips have their height before they have their data. */
 #status { flex: none; display: block; min-height: 48px; border-bottom: 1px solid var(--line); }
 #strip { flex: none; display: block; height: 44px; border-bottom: 1px solid var(--line); }
@@ -202,10 +187,3 @@ html:root {
   --bittle-line: var(--line);
   --bittle-accent: var(--accent);
 }
-.dot[data-state=generating] { background: var(--bittle-generating); }
-.dot[data-state=waiting] { background: var(--bittle-waiting); }
-.dot[data-state=bash] { background: var(--bittle-bash); }
-.dot[data-state=watchdog] { background: var(--bittle-watchdog); }
-.dot[data-state=approval] { background: var(--bittle-approval); }
-.dot[data-state=trouble] { background: var(--bittle-trouble); }
-.dot[data-state=auditing] { background: var(--bittle-auto); }

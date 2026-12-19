@@ -18,26 +18,12 @@ import (
 	"bittle/backend"
 )
 
-// HTTP is Bittle's http kind with Sophie's login methods.
+// HTTP is Bittle's http kind, which takes a plain API key, with Sophie's login
+// methods added.
 func HTTP() backend.Kind {
 	k := backend.HTTP()
-	k.Methods = []backend.Method{apiKey, header, password, token}
+	k.Methods = append(k.Methods, header, password, token)
 	return k
-}
-
-var apiKey = backend.Method{
-	Name:  "key",
-	Label: "API key",
-	Fields: []backend.Field{
-		{Name: "key", Label: "API key", Secret: true},
-	},
-	Do: func(_ context.Context, _ backend.Conn, v map[string]string) (backend.Credential, error) {
-		key := strings.TrimSpace(v["key"])
-		if key == "" {
-			return backend.Credential{}, errors.New("enter the API key")
-		}
-		return bearer(key, "key "+ending(key)), nil
-	},
 }
 
 var header = backend.Method{
@@ -157,15 +143,14 @@ func exchange(ctx context.Context, _ backend.Conn, v map[string]string) (backend
 	case a.Token == "":
 		return none, errors.New("the token answer holds no access_token")
 	}
-	c := bearer(a.Token, "key ID "+id)
+	c := backend.Credential{
+		Headers: map[string]string{"Authorization": "Bearer " + a.Token},
+		Note:    "key ID " + id,
+	}
 	if s, err := a.Expires.Float64(); err == nil && s > 0 {
 		c.Expires = asked.Add(time.Duration(s * float64(time.Second)))
 	}
 	return c, nil
-}
-
-func bearer(key, note string) backend.Credential {
-	return backend.Credential{Headers: map[string]string{"Authorization": "Bearer " + key}, Note: note}
 }
 
 // ending names a key without giving it away.

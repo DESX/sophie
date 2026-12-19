@@ -2,7 +2,7 @@
 // Bittle widget; this file connects them to the picked session.
 import { $, client, page } from './page.js';
 import { splitter, tabs } from './layout.js';
-import { startSessions, isHidden, hide } from './sessions.js';
+import { startSessions } from './sessions.js';
 import { startComposer } from './composer.js';
 import { startDialogs } from './dialogs.js';
 
@@ -30,7 +30,6 @@ function writable() {
   const off = client.readOnly;
   for (const el of document.querySelectorAll('[data-write]')) el.disabled = off;
   if (!page.session) $('stop').disabled = true;
-  $('tree').readOnly = off;
 }
 
 const HINT = $('hint').textContent;
@@ -72,9 +71,11 @@ function point() {
   hideButton();
 }
 
+const isHidden = () => page.row?.hidden === 'yes';
+
 // One button, so that nothing moves: it hides the session or puts it back.
 function hideButton() {
-  $('hide').textContent = page.session && isHidden(page.session) ? 'Unhide session' : 'Hide session';
+  $('hide').textContent = isHidden() ? 'Unhide session' : 'Hide session';
 }
 
 const editor = () => $('settings-panel').firstElementChild;
@@ -96,10 +97,9 @@ function start() {
   startDialogs();
 
   page.addEventListener('session', point);
-  page.addEventListener('sessions', hideButton);
+  page.addEventListener('row', hideButton);
   $('hide').addEventListener('click', () => {
-    if (isHidden(page.session)) page.run('session', 'unhide', page.session);
-    else hide(page.session);
+    page.run('session', isHidden() ? 'unhide' : 'hide', page.session);
   });
   $('now').addEventListener('click', () => { client.v = null; });
   $('failure').querySelector('button').addEventListener('click', () => { $('failure').hidden = true; });
