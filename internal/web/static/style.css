@@ -110,7 +110,7 @@ label { cursor: pointer; }
 }
 .past #top { background: var(--warn-soft); }
 #version { min-width: 5ch; font-size: var(--small); }
-#warp { flex: 1; min-width: min(500px, 100%); }
+#warp { flex: 1; min-width: min(570px, 100%); }
 #warp .b-moment { min-width: 11em; } /* a full date fits, so the bar keeps its length */
 #backends { gap: var(--s2); min-width: 120px; min-height: var(--tall); flex-wrap: wrap; justify-content: flex-end; }
 #link { min-width: 7.5em; white-space: nowrap; }
