@@ -27,6 +27,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light dark;
+  accent-color: var(--accent);
 }
 @media (prefers-color-scheme: dark) {
   :root {
