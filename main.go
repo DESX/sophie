@@ -5,9 +5,9 @@ package main
 import (
 	"os"
 
-	"bittle"
+	"github.com/desx/bittle"
 
-	"sophie/internal/app"
+	"github.com/desx/sophi/internal/app"
 )
 
 func main() {

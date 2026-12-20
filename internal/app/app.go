@@ -16,13 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"bittle"
-	"bittle/backend"
-	"bittle/cli"
-	engineweb "bittle/web"
+	"github.com/desx/bittle"
+	"github.com/desx/bittle/backend"
+	"github.com/desx/bittle/cli"
+	engineweb "github.com/desx/bittle/web"
 
-	"sophie/internal/login"
-	"sophie/internal/web"
+	"github.com/desx/sophi/internal/login"
+	"github.com/desx/sophi/internal/web"
 )
 
 // Main runs Sophie and returns the exit code. With a command after the flags

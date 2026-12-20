@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"bittle/backend"
+	"github.com/desx/bittle/backend"
 )
 
 // HTTP is Bittle's http kind, which takes a plain API key, with Sophie's login

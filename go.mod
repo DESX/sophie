@@ -1,11 +1,7 @@
-module sophie
+module github.com/desx/sophi
 
 go 1.22
 
-require bittle v0.0.0
+require github.com/desx/bittle v0.0.0-20261220123322-3b19d3fe4f3d
 
-require github.com/desx/trak/go v0.0.0 // indirect
-
-replace bittle => ../bittle
-
-replace github.com/desx/trak/go => ../trak/go
+require github.com/desx/trak/go v1.1.1-0.20261220035653-7cd4a56194fa // indirect

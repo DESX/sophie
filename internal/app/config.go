@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"bittle"
+	"github.com/desx/bittle"
 )
 
 // Name and Version are shown in the top bar and passed to the engine.
