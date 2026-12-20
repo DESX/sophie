@@ -21,8 +21,8 @@ import (
 	"github.com/desx/bittle/cli"
 	engineweb "github.com/desx/bittle/web"
 
-	"github.com/desx/sophi/internal/login"
-	"github.com/desx/sophi/internal/web"
+	"github.com/desx/sophie/internal/login"
+	"github.com/desx/sophie/internal/web"
 )
 
 // Main runs Sophie and returns the exit code. With a command after the flags

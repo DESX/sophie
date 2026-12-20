@@ -1,4 +1,4 @@
-module github.com/desx/sophi
+module github.com/desx/sophie
 
 go 1.22
 

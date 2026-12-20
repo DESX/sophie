@@ -7,7 +7,7 @@ import (
 
 	"github.com/desx/bittle"
 
-	"github.com/desx/sophi/internal/app"
+	"github.com/desx/sophie/internal/app"
 )
 
 func main() {
