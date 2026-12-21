@@ -28,7 +28,7 @@ This makes one program, `sophie`, with the web page inside. Go fetches Bittle an
 2. Type `hello` and press Enter. A session starts and answers.
 3. Send `@repeat 20` to see it work: 20 turns that make small files in a folder `fake-work` in your home folder.
 
-The answers come from a built-in test backend, not from a model. To use a model, open Settings, then Connections, and add a chat endpoint with its address; then log in with your key. The key stays in memory and is asked for again after a restart. This part has not been tried with a real endpoint yet.
+The answers come from a built-in test backend, not from a model. To use a model, open Settings, then Connections, and add a chat endpoint with its address; then log in with your key. The key stays in memory and is asked for again after a restart. Instead of logging in, you can name an environment variable that holds the key. This part has not been tried with a real endpoint yet.
 
 Press Ctrl+C in the terminal to stop. Sessions are kept and there again at the next start.
 
