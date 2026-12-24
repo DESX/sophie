@@ -1,6 +1,4 @@
-github.com/desx/bittle v0.0.0-20261224222730-88bd96a50524 h1:sxMsWUG4cINQeIHBKS+tDSiq7jbMDTuo5b1xHzZUA4k=
-github.com/desx/bittle v0.0.0-20261224222730-88bd96a50524/go.mod h1:UBYbOPfBPlIi85tbtRpnto5SWKUKI2mp0eejWdqSNNc=
-github.com/desx/bittle v0.0.0-20261224223029-4455c0d16e9f h1:aCSfYYG3z9+TEmUJtgdb/bDY5Si8W/xunmhuO4HPpTs=
-github.com/desx/bittle v0.0.0-20261224223029-4455c0d16e9f/go.mod h1:UBYbOPfBPlIi85tbtRpnto5SWKUKI2mp0eejWdqSNNc=
+github.com/desx/bittle v0.0.0-20261224223831-404149f1c301 h1:eEdoi1tL+ycHgrK2ToLh8y/F2EorLOe28C4zYh4z/28=
+github.com/desx/bittle v0.0.0-20261224223831-404149f1c301/go.mod h1:UBYbOPfBPlIi85tbtRpnto5SWKUKI2mp0eejWdqSNNc=
 github.com/desx/trak/go v1.1.1-0.20261224213705-341c3cd9a9f5 h1:WdBESsDPzzx5ABuXHAcpjYkPZgUDy21mvO5XCMx+xPI=
 github.com/desx/trak/go v1.1.1-0.20261224213705-341c3cd9a9f5/go.mod h1:OX/JOM1J7sqweD26XIqu2a/EIHQqK/OCf926rRj5Iiw=
