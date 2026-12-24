@@ -10,7 +10,7 @@ What Sophie is, stated so that later work can be checked against it. A change th
    * jump: a jump to any point shows that point within 100 ms;
    * the page holds a bounded number of rows (a few hundred), whatever the length.
 
-   `e2e/ten.mjs` checks this in about 12 s; its first run makes the 10,000 turns, once, in about 90 s.
+   `e2e/ten.mjs` checks this on Bittle's chat widget in about 15 s, the 10,000 turns written first by `e2e/gen` in under 2 s.
 
 3. **Messaging is Bittle's.** Messages to the chat window go through Bittle's opt-in messaging module, which Sophie switches on: every reply of the model opens with the start call, which carries the message.
 
@@ -18,4 +18,4 @@ What Sophie is, stated so that later work can be checked against it. A change th
 
 5. **Credentials pass through, never stay.** A credential typed into Sophie goes through Bittle's credential module. The model never sees it and Sophie never records it.
 
-6. **Small.** Sophie's own code has a budget: 600 lines of Go and 650 of JavaScript, tests and CSS not counted (now about 570 and 600). Growing past it means something should move down into Bittle.
+6. **Small.** Sophie's own code has a budget: 600 lines of Go and 650 of JavaScript, CSS and HTML, tests and the e2e tools not counted (now 317 of Go and 126 of JavaScript, CSS and HTML, on Bittle `4455c0d`). Growing past it means something should move down into Bittle.

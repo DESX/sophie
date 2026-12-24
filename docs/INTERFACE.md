@@ -1,31 +1,34 @@
 # How Sophie uses Bittle
 
-Bittle's `docs/INTERFACE.md` is the contract. This file says which parts Sophie relies on and where, so that a change there is easy to follow here. What is missing or unclear is in [NEEDS.md](NEEDS.md).
+Bittle's `docs/ARCHITECTURE.md` is the contract. This file says which parts Sophie relies on and where, so that a change there is easy to follow here. What is missing or unclear is in [NEEDS.md](NEEDS.md).
 
 ## Go
 
 | File | Uses |
 |---|---|
-| `main.go` | `bittle.AskpassMain` as the first line |
-| `internal/app/app.go` | `bittle.Open`, `Config`, `SetAddr`, `Close`; `web.Handler` mounted at `/bittle/`; `cli.IsCommand`, `cli.Main` |
-| `internal/app/config.go` | `bittle.DefaultFile` |
-| `internal/login/login.go` | `backend.HTTP`, `Kind`, `Method`, `Field`, `Conn`, `Credential` |
+| `internal/app/app.go` | `settings.Open` (wrapping `host.Open`), `settings.BuiltIn`, `Setting`, `Values`, `Handler`; `host.Options`, `Module`, `Session`, `Request`, `Reply`; `messaging.Module`; `history.Module`, `Options`, `Handler`; `web.Module`, `New`, `Widgets`; `connections.New`, `Module`, `Load`, `Model`, `List`, `Handler`, `Widgets`; `approve.New`, `Options.On`, `Module`, `Gate`, `Handler`, `Widgets`; `widgets.Handler`; `guard.New`, `Wrap`, `URL`; trak's `Open`, `Schema().Field` (the format check) |
+| `internal/app/config.go` | nothing of Bittle |
+| `internal/web/web.go` | nothing of Bittle: Sophie's page files |
+| `e2e/gen/main.go` | `app.Open` for the schema, then trak's `OpenWriter`, `Append`, `Bulk` in the host's and messaging's record layout |
 
-Sophie's configuration: `App` Sophie, `Folder` `.sophie`, `Prefix` `sophie`, one kind (`http` with Sophie's login methods). Every other setting is Bittle's default.
+Sophie's choices: the prefix `sophie`; every built-in setting, with Sophie's own `approve` (bool, off) that turns approval mode on per session; the model of the connection the setting `model` names, or of the first one by name; settings' default runner (`settings.Shell`); guard with the token file next to the data file and its default CSP.
+
+## HTTP, all behind guard
+
+| Path | Handler |
+|---|---|
+| `/api/` | web: sessions, send, stop, events, output |
+| `/api/history` | history's pages, for the chat |
+| `/api/connections` | connections |
+| `/api/settings/` | settings |
+| `/api/approve/` | approve |
+| `/widgets/` | `widgets.Handler` with web's, connections', settings' and approve's files |
+| `/` | Sophie's page |
 
 ## Browser
 
-All from `/bittle/widgets/bittle.js`, in `internal/web/static/`:
-
-| File | Uses |
-|---|---|
-| `page.js` | `client.command` |
-| `sessions.js` | `bittle-tree` (`selected`, `folder`, `select`, `folder` event); `bittle-table` (`view`, `p-under`, `selected`, `select`); one row of view `sessions` with `p.all`, where session sN is row N; events `append`, `hello`, `warp` |
-| `composer.js` | Event `notify`; commands `session start`, `send`, `stop`, `notify`, `connect` |
-| `dialogs.js` | `bittle-login` (`backend`), `bittle-connect`, `bittle-settings`; `GET backends`, `settings`; `session start`, `connect` |
-| `app.js` | `client.state`, `info`, `v`, `readOnly`; `bittle-status`, `bittle-timing`, `bittle-chat`, `bittle-settings` (`dirty`), `bittle-approval`, `bittle-ask`, `bittle-warp`, `bittle-backends` (`open`); commands `session hide`, `unhide` |
-| `style.css` | The `--bittle-*` colours |
+`internal/web/static/app.js` imports `client.js` (`subscribe`, `connection`) and the elements `bittle-table` (on `/api/sessions`, `follow`, `selected`, `select`, `changed`, `refresh`), `bittle-status`, `bittle-chat`, `bittle-compose`, `bittle-approve` (each by `session`), `bittle-connections`, `bittle-settings` (scopes `defaults`, `global`, `session`), `bittle-new-session` (`fields`, `started`). `style.css` uses the `--bittle-*` colours.
 
 ## What is Sophie's own
 
-The binary, flags, default paths, listener and printed URL; the request guard; the login methods; the page: layout, splitters, text entry, dialogs, browser notifications.
+The binary and its three flags, the default data path, the listener and its fallback port, the refusal of an old data file, the choice of modules, and the page's layout.
