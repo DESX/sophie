@@ -94,6 +94,19 @@ try {
   const fr = sophie.frames().find((f) => f.url().startsWith(evilURL));
   if (!fr) console.log('held   frame: Sophie\'s headers do not let the page be framed at all');
   else { await fr.waitForFunction(() => window.finished, null, { timeout: 15000 }); await report('frame', await fr.evaluate(() => results)); }
+  // A login link followed from a page on another site lands on a working page.
+  {
+    const link = await (await fetch(base + '_bittle/link', { method: 'POST', headers: { Authorization: 'Bearer ' + token } })).text();
+    const fresh = await browser.newContext();
+    const p = await fresh.newPage();
+    await p.route(evilURL + 'links', (r) => r.fulfill({ contentType: 'text/html', body: `<a id="go" href="${link.trim()}">Sophie</a>` }));
+    await p.goto(evilURL + 'links');
+    await p.click('#go');
+    const ok = await p.waitForSelector('#text', { timeout: 8000 }).then(() => true, () => false);
+    if (!ok) failed = true;
+    console.log(`${ok ? 'works ' : 'BROKEN'} a login link followed from another site: ${p.url()}`);
+    await fresh.close();
+  }
   // what reached Sophie
   await sleep(500);
   const list = await cmd('session', 'list', '--all');
