@@ -2,11 +2,12 @@
 
 ## Open
 
-1. **The engine on the kernel.** The kernel is merged into Bittle's `main` (`0fc6e58`), but Sophie can't use it: its names are private, and only `kernel.Main`, the terminal harness, is exported. Since `3de9ca9` it is also exported as `kernel.Machine`, but the engine Sophie runs on (`bittle.Open`, `web.Handler`, the widgets) does not use the kernel yet. Sophie needs the engine's loop to run on the kernel behind the same interface, or a documented, exported host it can mount the same way. Until then Sophie stays on the current engine, unchanged.
-
-2. **A failing backend's dot is grey, not red.** `bittle.css` lists `broken` and `expired` among the trouble states (`--bittle-trouble`) but not the new `failing`, so its button shows a grey dot next to the word, much like a quiet one. Repro: `backend add dead http url=http://127.0.0.1:9/v1 model=x login=none`, send a message with it, look at the top bar. Adding `[data-state=failing]` to that rule would do.
+1. **A watchdog turn's reply needs the start call, and the prompt invites a needless kill.** Seen with qwen3-coder:30b on Bittle `8a633e0`, 2026-12-24. Message: "Run this and tell me what it printed: echo begin; sleep 40; echo finished". 4 s into the job: "While it runs: what is 7 times 6?" The model's reply in the watchdog turn was `sophie chat "42"`, `sophie kill 1`, `sophie done "..."`. It was refused for lacking the start call; the next watchdog turn sent the same with `sophie start 1` in front, and it ran: the answer reached the chat, but the job was killed before it printed `finished`, and the run ended without its result. Two things: a short answer in a watchdog turn could do without the start call, as a lone `done` now does; and the watchdog prompt's "use sophie kill to end the first script if the message calls for it" seems to read as an invitation. Letting the job run unless the message asks to stop it, said plainly, might help. One run only.
 
 ## Met
+
+* **The engine on the kernel** (Bittle `8a633e0`): the engine's loop runs on the kernel behind the same interface. Sophie needed no change; checked on 2026-12-24 with all browser checks, the failing endpoints and a real model.
+* **The colour of `failing`** (Bittle `72372d1`).
 
 Met in Bittle `3de9ca9` and checked in Sophie on 2026-12-24:
 

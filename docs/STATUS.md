@@ -2,13 +2,20 @@
 
 Sophie runs with the built-in test backend, seen in a real browser on Linux. No fault is known to be open. It has not been used with a real model.
 
-It is built with Bittle `3de9ca9` and trak `7cd4a56`, as `go.mod` says. A clean clone builds for Linux with an empty module cache; it also compiles for Windows.
+It is built with Bittle `8a633e0` and trak `7cd4a56`, as `go.mod` says. A clean clone builds for Linux with an empty module cache; it also compiles for Windows.
 
-**Pending: the kernel.** Bittle's kernel is merged into its `main` and exported as `kernel.Machine`, but the engine Sophie runs on does not use it yet. A host built on it inside Sophie would be engine logic, which belongs in Bittle. Sophie switches when Bittle's engine runs on the kernel, or exports a host Sophie can mount; see [NEEDS.md](NEEDS.md).
+**Sophie runs on Bittle's kernel** since Bittle `8a633e0` (2026-12-24): the engine's loop is the kernel's now, behind the same interface, so Sophie's code did not change. Checked: all 12 browser checks, the failing endpoints, and two real models.
 
 ## Tests
 
 `go test ./...` takes about two seconds. It covers the access guard (other sites, foreign host names, the token by address, cookie and bearer), the login methods (with a local token server: both grants, expiry as number or text, refusals, a redirect that must not be followed), the flags, the fallback to a free port, and that every file the page names is served with a type browsers accept. Each test was checked by breaking the code it covers on purpose: 9 breaks, all caught.
+
+## Round 6, 2026-12-24, with Bittle `8a633e0`: the engine on the kernel
+
+* **Browser checks:** all 12 pass. 1000 turns in 7.9 s on a quiet machine; frames median 17 ms, 95% within 44 ms, worst 59 ms; at most 120 rows in the page; jumps to the top and bottom in 44 and 81 ms.
+* **Failing endpoints:** as in round 5, now with a red dot.
+* **qwen3.5:4b, local:** the file task ended with `done` in 3 turns; one reply was refused, rightly, since the model echoed the harness's message back.
+* **qwen3-coder:30b, on another machine:** a 40 s job, with a question typed 4 s in. A watchdog turn came at once and the model answered "42" in the chat, but it also killed the job, which never printed its last line, and its first answer was refused for lacking the start call. NEEDS.md item 1. One run.
 
 ## Round 5, 2026-12-24, with Bittle `3de9ca9`
 
@@ -74,7 +81,7 @@ All pass: the new session dialog, tree folders and the folder limit, approval, t
 ## Not tried
 
 * Windows: it builds, nothing more.
-* A real model larger than 4B. Sophie's own login methods against a real server (they are tested against a local test server).
+* Real models on longer work; each task above ran once. Sophie's own login methods against a real server (they are tested against a local test server).
 * Run contexts other than this computer, audits, child sessions, browser notifications.
 * A file with 1000 sessions of 1000 turns.
 

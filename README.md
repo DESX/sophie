@@ -47,7 +47,7 @@ With `-addr` it can listen beyond this machine. Then every request needs the tok
 | Project | What it does |
 |---|---|
 | [trak](https://github.com/DESX/trak) | The file format and library that keeps everything, with its history |
-| [Bittle](https://github.com/DESX/bittle) | The engine: sessions, scripts, watchdog, settings, backends, and the parts the page is made of |
+| [Bittle](https://github.com/DESX/bittle) | The engine: its kernel decides what runs next; around it sessions, scripts, watchdog, settings, backends, and the parts the page is made of |
 | Sophie | The application: the program, its settings, login methods, access control and the page's layout |
 
 `go.mod` names the exact Bittle and trak commits that Sophie is built with. [docs/INTERFACE.md](docs/INTERFACE.md) says which parts of Bittle it uses.
@@ -56,7 +56,7 @@ With `-addr` it can listen beyond this machine. Then every request needs the tok
 
 Run on Linux, in a real browser, with the test backend: starting without configuration, sending messages, 1000 turns in a row, live text, watchdog, stop, hiding sessions, going back in time, changing settings while a session runs, approval, and reconnecting after a restart.
 
-Run once with a real model, a small local one, which did the task but did not end the run ([NEEDS.md](docs/NEEDS.md) item 4). Not run: Windows (it only compiles), larger models, Sophie's own login methods against a real server, scripts on other machines or in containers, and audits of finished tasks. `go test ./...` checks Sophie's own code in about two seconds: the access guard, the login methods, the flags and the page's files. The browser checks are in `e2e/run.mjs`:
+Run with two real models, a 4B and a 30B one, on one small task each: both did the task; the 30B one also killed a job it should have let run ([NEEDS.md](docs/NEEDS.md)). Not run: Windows (it only compiles), real models on longer work, Sophie's own login methods against a real server, scripts on other machines or in containers, and audits of finished tasks. `go test ./...` checks Sophie's own code in about two seconds: the access guard, the login methods, the flags and the page's files. The browser checks are in `e2e/run.mjs`:
 
 ```
 go build . && node e2e/run.mjs ./sophie
