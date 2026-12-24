@@ -21,7 +21,7 @@ import (
 // HTTP is Bittle's http kind, which takes a plain API key, with Sophie's login
 // methods added.
 func HTTP() backend.Kind {
-	k := backend.HTTP()
+	k := backend.HTTPKind()
 	k.Methods = append(k.Methods, header, password, token)
 	return k
 }

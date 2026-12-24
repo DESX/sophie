@@ -112,6 +112,7 @@ try {
 
   await check('page loads without console errors', async () => {
     await page.goto(login);
+    await page.waitForURL(base, { timeout: 5000 }).catch(() => {});
     ok(page.url() === base, 'the login link led to ' + page.url());
     await connected();
     await sleep(300);

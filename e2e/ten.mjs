@@ -91,7 +91,8 @@ try {
   const frames = () => page.evaluate(() => { window.gaps = []; window.most = 0; let l = performance.now(); (function f() { const n = performance.now(); gaps.push(n - l); l = n; most = Math.max(most, document.querySelectorAll('#chat-panel bittle-chat tbody tr').length); window.raf = requestAnimationFrame(f); })(); });
   const gaps = () => page.evaluate(() => { cancelAnimationFrame(window.raf); const s = gaps.slice(1).sort((a, b) => a - b); return { rows: most, median: Math.round(s[s.length >> 1]), p99: Math.round(s[Math.floor(s.length * 0.99)]), worst: Math.round(s.at(-1)) }; });
 
-  await page.goto(login); // sets the cookie
+  await page.goto(login); // sets the cookie, then goes on to /
+  await page.waitForURL(base, { timeout: 5000 });
   // open
   let t = performance.now();
   await page.goto(base + '#' + id);
