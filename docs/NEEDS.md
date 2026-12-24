@@ -4,6 +4,8 @@
 
 1. **The engine on the kernel.** The kernel is merged into Bittle's `main` (`0fc6e58`), but Sophie can't use it: its names are private, and only `kernel.Main`, the terminal harness, is exported. Since `3de9ca9` it is also exported as `kernel.Machine`, but the engine Sophie runs on (`bittle.Open`, `web.Handler`, the widgets) does not use the kernel yet. Sophie needs the engine's loop to run on the kernel behind the same interface, or a documented, exported host it can mount the same way. Until then Sophie stays on the current engine, unchanged.
 
+2. **A failing backend's dot is grey, not red.** `bittle.css` lists `broken` and `expired` among the trouble states (`--bittle-trouble`) but not the new `failing`, so its button shows a grey dot next to the word, much like a quiet one. Repro: `backend add dead http url=http://127.0.0.1:9/v1 model=x login=none`, send a message with it, look at the top bar. Adding `[data-state=failing]` to that rule would do.
+
 ## Met
 
 Met in Bittle `3de9ca9` and checked in Sophie on 2026-12-24:
