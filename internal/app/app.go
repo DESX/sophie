@@ -18,7 +18,7 @@ import (
 	"github.com/desx/bittle/backend"
 	"github.com/desx/bittle/cli"
 	"github.com/desx/bittle/guard"
-	engineweb "github.com/desx/bittle/web"
+	engineweb "github.com/desx/bittle/legacy/web"
 
 	"github.com/desx/sophie/internal/login"
 	"github.com/desx/sophie/internal/web"
