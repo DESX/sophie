@@ -29,8 +29,13 @@ function hello() {
 function writable() {
   const off = client.readOnly;
   for (const el of document.querySelectorAll('[data-write]')) el.disabled = off;
-  if (!page.session) $('stop').disabled = true;
+  // Stop only while there is something to stop. Unknown (not read yet)
+  // counts as busy, so that Stop is never missing when it is needed.
+  if (!page.session || !busy()) $('stop').disabled = true;
 }
+
+let liveState = null; // the picked session's state from live events, faster than its row
+const busy = () => (liveState ?? page.row?.state ?? 'busy') !== 'idle';
 
 const HINT = $('hint').textContent;
 function warp() {
@@ -48,6 +53,7 @@ const editor = document.querySelector('#settings-panel bittle-settings');
 // point moves the centre to the picked session. A widget on a tab that is not
 // shown loads nothing until it is.
 function point() {
+  liveState = null;
   const id = page.session;
   $('none').hidden = !!id;
   $('session').hidden = !id;
@@ -84,7 +90,13 @@ function start() {
   startDialogs();
 
   page.addEventListener('session', point);
-  page.addEventListener('row', hideButton);
+  page.addEventListener('row', () => { liveState = null; hideButton(); writable(); });
+  client.addEventListener('live', (e) => {
+    if (e.detail.session !== page.session || client.v !== null) return;
+    const was = busy();
+    liveState = e.detail.state;
+    if (busy() !== was) writable();
+  });
   $('hide').addEventListener('click', () => {
     page.run('session', isHidden() ? 'unhide' : 'hide', page.session);
   });

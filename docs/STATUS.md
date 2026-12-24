@@ -10,6 +10,16 @@ It is built with Bittle `3b19d3f` and trak `7cd4a56`, as `go.mod` says. A clean 
 
 `go test ./...` takes about two seconds. It covers the access guard (other sites, foreign host names, the token by address, cookie and bearer), the login methods (with a local token server: both grants, expiry as number or text, refusals, a redirect that must not be followed), the flags, the fallback to a free port, and that every file the page names is served with a type browsers accept. Each test was checked by breaking the code it covers on purpose: 9 breaks, all caught.
 
+## Round 4, 2026-12-24
+
+The browser checks are now a script in the repository, `e2e/run.mjs` (see the README). On 2026-12-24 all 12 passed against Bittle `3b19d3f`, on a machine with a load of 15 to 20 on 4 threads from other work: 1000 turns in 31.1 s; frames median 19 ms, 95% within 103 ms, worst 250 ms; at most 120 rows in the page; jumps to the top and bottom in 102 and 84 ms; idle 164 ms after Stop; reconnected 526 ms after the server was back. An earlier run at a load of 39 failed the 1000 turns (669 after 45 s), and in one run both the browser and the server vanished at the same moment, cause unknown; it did not happen again.
+
+Also on 2026-12-24, by hand:
+
+* **A real model, for the first time.** A connection to a local model server was added in the page's Connections form, and a session started on it with the New dialog. Model qwen3.5:4b, effort `none`. It made the file it was asked for and counted its lines in its third turn, but never ended: NEEDS.md item 4.
+* **Failing endpoints.** A refused connection and an unknown model show `trouble` with the right reason in the status bar. The backend's own button still says `ready` (NEEDS 3). An endpoint that never answers leaves the session `waiting` with no end (NEEDS 2); Stop ends it in 68 ms.
+* **Fixed in Sophie:** Stop was enabled while the session was idle. It now follows the session's state, from live events as well as the session list.
+
 ## How it was run
 
 Linux, a headless browser, window 1400 x 900, and a temporary home folder and data file each time. Round 1 ran against Bittle `c12fe4a` with changes that were not committed yet, round 2 against `d5aba79` (both 2026-12-19), round 3 against `3b19d3f` (2026-12-20). In rounds 1 and 2 the machine, with 2 cores, was busy with other work. The browser drew without a graphics card.
@@ -57,7 +67,7 @@ All pass: the new session dialog, tree folders and the folder limit, approval, t
 ## Not tried
 
 * Windows: it builds, nothing more.
-* A real model endpoint, and Sophie's own login methods (key in a header, user name and password, key pair).
+* A real model larger than 4B. Sophie's own login methods against a real server (they are tested against a local test server).
 * Run contexts other than this computer, audits, child sessions, browser notifications.
 * A file with 1000 sessions of 1000 turns.
 

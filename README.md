@@ -28,7 +28,7 @@ This makes one program, `sophie`, with the web page inside. Go fetches Bittle an
 2. Type `hello` and press Enter. A session starts and answers.
 3. Send `@repeat 20` to see it work: 20 turns that make small files in a folder `fake-work` in your home folder.
 
-The answers come from a built-in test backend, not from a model. To use a model, open Settings, then Connections, and add a chat endpoint with its address; then log in with your key. The key stays in memory and is asked for again after a restart. Instead of logging in, you can name an environment variable that holds the key. This part has not been tried with a real endpoint yet.
+The answers come from a built-in test backend, not from a model. To use a model, open Settings, then Connections, and add a chat endpoint with its address; then log in with your key. The key stays in memory and is asked for again after a restart. Instead of logging in, you can name an environment variable that holds the key. This was tried with a local model server that needs no key.
 
 Press Ctrl+C in the terminal to stop. Sessions are kept and there again at the next start.
 
@@ -56,7 +56,13 @@ With `-addr` it can listen beyond this machine. Then every request needs the tok
 
 Run on Linux, in a real browser, with the test backend: starting without configuration, sending messages, 1000 turns in a row, live text, watchdog, stop, hiding sessions, going back in time, changing settings while a session runs, approval, and reconnecting after a restart.
 
-Not run: Windows (it only compiles), a real model endpoint, the login methods for one, scripts on other machines or in containers, and audits of finished tasks. `go test ./...` checks Sophie's own code in about two seconds: the access guard, the login methods, the flags and the page's files. The browser checks were run by hand and are described in STATUS.
+Run once with a real model, a small local one, which did the task but did not end the run ([NEEDS.md](docs/NEEDS.md) item 4). Not run: Windows (it only compiles), larger models, Sophie's own login methods against a real server, scripts on other machines or in containers, and audits of finished tasks. `go test ./...` checks Sophie's own code in about two seconds: the access guard, the login methods, the flags and the page's files. The browser checks are in `e2e/run.mjs`:
+
+```
+go build . && node e2e/run.mjs ./sophie
+```
+
+It needs Node 18 or later and an installed Playwright with its Chromium. It installs nothing; if Node can't find Playwright, set `PLAYWRIGHT` to the package's folder. It starts its own Sophie on a free port in a temporary home folder, runs twelve checks in about a minute, stops it and cleans up. Set `SHOTS` to a folder for screenshots. The timings depend on how busy the machine is.
 
 Details and numbers: [docs/STATUS.md](docs/STATUS.md). Why things are as they are: [docs/DECISIONS.md](docs/DECISIONS.md).
 
