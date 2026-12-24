@@ -3,7 +3,6 @@
 package app
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -105,10 +104,12 @@ func serve(c Config, out, errOut io.Writer) error {
 	// Event streams never end by themselves, so there is no write timeout, and
 	// stopping closes connections instead of waiting for them.
 	srv := &http.Server{Handler: g, ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	// Say which signal stops it, so that an unexpected stop names its cause.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
 	go func() {
-		<-ctx.Done()
+		fmt.Fprintf(errOut, "sophie: stopping on %v\n", <-sigs)
 		srv.Close()
 	}()
 

@@ -2,7 +2,7 @@
 
 Sophie runs agent sessions on your own machine and shows them in the browser: every reply of the model is a bash script, which runs, and whose output goes back to the model. It is one program with a web page, which shows each turn, script and output as it happens and can go back to any earlier moment.
 
-It is early. [What has been run, and what has not](#state) is below.
+It is early. [What has been run, and what has not](#state) is below. [docs/FOUNDATION.md](docs/FOUNDATION.md) states what Sophie is meant to be, as a short list that later work is checked against.
 
 **The scripts run as you, with your rights, and by default without asking.** For anything you don't trust a model with, use a container or a separate account, or turn on approval mode in the settings, where each script waits for you.
 

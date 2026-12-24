@@ -6,6 +6,36 @@ It is built with Bittle `8a633e0` and trak `7cd4a56`, as `go.mod` says. A clean 
 
 **Sophie runs on Bittle's kernel** since Bittle `8a633e0` (2026-12-24): the engine's loop is the kernel's now, behind the same interface, so Sophie's code did not change. Checked: all 12 browser checks, the failing endpoints, and two real models.
 
+## Against the foundation, 2026-12-24
+
+[FOUNDATION.md](FOUNDATION.md) is new. A fresh reader audited Sophie against it at Bittle `8a633e0`. About 360 of Sophie's 573 lines of Go and 430 of its 595 lines of JavaScript are logic that belongs in Bittle, or that Bittle already has.
+
+* **Moves down:**
+  * the guard (100 lines; Bittle's `guard`);
+  * the login methods (132; `connections`);
+  * the listener fallback, the browser opener and the page serving with its headers (about 75);
+  * the session pick in the address and the row tracking (about 85; `web` and `table`);
+  * the composer (99) and the new-session form (88), which have no module yet (NEEDS.md);
+  * the splitters and tabs (103), unless they count as layout;
+  * the connection lamp and the busy and writable logic (20).
+* **Deleted:**
+  * `login.ending` (it copies Bittle's);
+  * `page.paced` (it copies the widgets' own pacing);
+  * `layout.store` and its dead export (it copies `saved`);
+  * the hide and unhide button (the tree does it).
+* **Not met yet:**
+  * the start call carries a level and a summary, not the message, and it is compulsory, not opt-in;
+  * the agent has no default plain-text query of the conversation;
+  * on loopback no token is needed, so the agent's own scripts can call Sophie's API as the person;
+  * a login's note keeps the last 4 characters of the key in the data file.
+
+  Bittle's ARCHITECTURE.md (`4ec7845`) answers each of these with a module: `messaging`, `history`, `guard` (a token on loopback too) and `connections` ("the record never holds a secret").
+* **The 10,000-turn check:** `e2e/ten.mjs`, first run at Bittle `8a633e0` on a machine loaded by other work, 8 runs:
+  * open: 200 to 660 ms;
+  * jumps to 8 points: 35 to 75 ms in most runs; two runs took 80 to 155 ms while the machine was busiest, and Sophie's reads stayed at 6 to 47 ms;
+  * frames while scrolling: median 16 ms, but 99% within 40 to 110 ms. A single long frame is common, so the frame target is missed in most runs. 1,000 turns give much the same, so it is not the length.
+  * at most 120 rows in the page.
+
 ## Tests
 
 `go test ./...` takes about two seconds. It covers the access guard (other sites, foreign host names, the token by address, cookie and bearer), the login methods (with a local token server: both grants, expiry as number or text, refusals, a redirect that must not be followed), the flags, the fallback to a free port, and that every file the page names is served with a type browsers accept. Each test was checked by breaking the code it covers on purpose: 9 breaks, all caught.
@@ -22,7 +52,7 @@ It is built with Bittle `8a633e0` and trak `7cd4a56`, as `go.mod` says. A clean 
 * **The real task again**, same model and words: done in 1 turn. The model made the file, counted its lines and ended the run with `done: Created notes.txt with numbers 1 to 5. The file has 5 lines.`
 * **Failing endpoints:** a refused connection and an unknown model show `failing` on their buttons; an endpoint that never answers is given up after its `silence` setting.
 * **Browser checks:** all 12 pass (100 turns, `TURNS=100`, on a quieter machine: 0.9 s; idle 86 ms after Stop).
-* **Unexplained:** in 2 of about 9 runs the test's Sophie (exit code 0, as after a stop signal) and its browser ended at the same moment, while the check script itself got no signal. They are in different process groups, so one group kill can't take both. A trace of every kill made by Sophie, its runner and its scripts showed only liveness probes and the kills of a script's own group after Stop. It didn't happen under the trace. My guess, not proven: another program on this busy machine killing processes by name.
+* **Explained since:** in 2 of about 9 runs, the test's Sophie (exit code 0) and its browser ended together. It was my own test harness. Both runs were wrapped in `timeout 120` and `timeout 150`, and both ran that long because of an off-by-one in the turn count, which made the turns check wait its full 120 s. GNU `timeout` sends SIGTERM to its whole process group. Sophie shares that group with node and exits 0 on SIGTERM. Playwright catches SIGTERM and closes its browser; node catches it as well and goes on. The second run printed "The check script got SIGTERM.", and the first ran before that line existed. The earlier note that "node got no signal" was wrong for the same reason. Sophie now prints the signal it stops on (`sophie: stopping on terminated`). The other causes a fresh reader found, ranked lower and not seen: a kill by name or port from another program on this machine (none found that matches Sophie or Chromium), and Bittle's runner killing a reused process group after Stop.
 
 ## Round 4, 2026-12-24
 

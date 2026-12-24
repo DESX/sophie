@@ -2,10 +2,16 @@
 
 ## Open
 
-1. **A watchdog turn's reply needs the start call, and the prompt invites a needless kill.** Seen with qwen3-coder:30b on Bittle `8a633e0`, 2026-12-24. Message: "Run this and tell me what it printed: echo begin; sleep 40; echo finished". 4 s into the job: "While it runs: what is 7 times 6?" The model's reply in the watchdog turn was `sophie chat "42"`, `sophie kill 1`, `sophie done "..."`. It was refused for lacking the start call; the next watchdog turn sent the same with `sophie start 1` in front, and it ran: the answer reached the chat, but the job was killed before it printed `finished`, and the run ended without its result. Two things: a short answer in a watchdog turn could do without the start call, as a lone `done` now does; and the watchdog prompt's "use sophie kill to end the first script if the message calls for it" seems to read as an invitation. Letting the job run unless the message asks to stop it, said plainly, might help. One run only.
+Nothing open in the old engine; what Sophie needs next is in Bittle's ARCHITECTURE.md (the modules), and the gaps sent to Bittle on 2026-12-24 are:
+
+1. **A composer**: the message box with a draft per session, Enter to send, the text given back when a send fails, read-only while the session is not writable, and an optional note when a session goes idle. About 100 lines of Sophie's JavaScript today (`composer.js`).
+2. **A new-session form** with the defaults filled in: name, folder and run context, including its hops. About 90 lines today (`dialogs.js`).
+3. **The header set for framing tunnels**: Sophie should not write tunnel origins into its own CSP; guard or web could send the whole set, with `frame-src` for the open tunnels.
+4. **Watchdog turns under their job** in the chat's full log, as the current chat shows them.
 
 ## Met
 
+* **A watchdog turn's reply and the needless kill** (Bittle `f7dc76b`): a check script needs no start call, and the watchdog prompt now says to leave the job running unless asked. Seen with qwen3-coder:30b on `8a633e0`: the reply `chat "42"`, `kill 1`, `done` was refused for lacking the start call, then sent again with it, and the 40 s job was killed before its last line. Not yet run again in Sophie, which is still on `8a633e0`.
 * **The engine on the kernel** (Bittle `8a633e0`): the engine's loop runs on the kernel behind the same interface. Sophie needed no change; checked on 2026-12-24 with all browser checks, the failing endpoints and a real model.
 * **The colour of `failing`** (Bittle `72372d1`).
 
