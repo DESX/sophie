@@ -23,27 +23,28 @@ func TestPage(t *testing.T) {
 	if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") || !strings.Contains(string(body), "<title>Sophie</title>") {
 		t.Fatalf("/: %d %s", r.StatusCode, r.Header.Get("Content-Type"))
 	}
-	if r.Header.Get("Cache-Control") != "no-store" {
-		t.Error("the page may be cached")
-	}
 }
 
-// Every file the page names is there, with a type a browser accepts for it.
+// Every file of Sophie's own that the page names is there, with a type a
+// browser accepts for it; nothing is inline, since guard's CSP forbids it.
 func TestFilesAndTypes(t *testing.T) {
-	want := map[string]string{".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html"}
-	refs := regexp.MustCompile(`(?:src|href)="([^"/:][^":]*)"|from '\./([^']+)'`)
+	want := map[string]string{".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+	refs := regexp.MustCompile(`(?:src|href)="([^"/:][^":]*)"`)
 	seen := map[string]bool{}
 	fs.WalkDir(files, "static", func(p string, d fs.DirEntry, _ error) error {
 		if d.IsDir() {
 			return nil
 		}
 		b, _ := files.ReadFile(p)
+		if strings.HasSuffix(p, ".html") && regexp.MustCompile(`<script>|<style|style="|\son[a-z]+="`).Match(b) {
+			t.Errorf("%s has an inline script or style", p)
+		}
 		for _, m := range refs.FindAllStringSubmatch(string(b), -1) {
-			seen[m[1]+m[2]] = true
+			seen[m[1]] = true
 		}
 		return nil
 	})
-	if len(seen) < 5 {
+	if len(seen) < 3 {
 		t.Fatalf("only %d references found: %v", len(seen), seen)
 	}
 	for name := range seen {

@@ -3,135 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="bittle-base" content="/api/">
 <title>Sophie</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/widgets/bittle.css">
+<link rel="stylesheet" href="/widgets/chat.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-
-<header id="top">
-  <h1 id="app">Sophie</h1>
-  <span id="version" class="dim"></span>
-  <bittle-warp id="warp"></bittle-warp>
-  <bittle-backends id="backends"></bittle-backends>
-  <button id="global" class="quiet">Settings</button>
-  <span id="link" class="lamp" role="status" data-level="warn">Connecting</span>
+<header>
+  <h1>Sophie</h1>
+  <form id="start" aria-label="New session">
+    <input name="name" placeholder="Name of a new session" aria-label="Name of a new session">
+    <button>New session</button>
+  </form>
+  <button id="show-connections" type="button" aria-expanded="false" aria-controls="connections">Connections</button>
+  <span id="link" role="status"></span>
 </header>
-
-<main id="body">
-  <aside id="left" aria-label="Sessions">
-    <div class="row">
-      <div class="tabs" id="lists" role="tablist" aria-label="Session views">
-        <button role="tab" aria-controls="tree-panel">Tree</button>
-        <button role="tab" aria-controls="table-panel">Table</button>
-      </div>
-      <span class="spacer"></span>
-      <button id="new" data-write>New</button>
-    </div>
-    <div class="row" id="scope-row">
-      <span id="scope">All folders</span>
-      <span class="spacer"></span>
-      <button id="scope-clear" class="quiet away">Show all</button>
-    </div>
-    <div id="tree-panel" class="panel" role="tabpanel" aria-label="Tree">
-      <bittle-tree id="tree"></bittle-tree>
-    </div>
-    <div id="table-panel" class="panel" role="tabpanel" aria-label="Table" hidden>
-      <bittle-table id="table" view="sessions" name="sessions" search filters></bittle-table>
-    </div>
-  </aside>
-  <div id="left-bar" class="bar x" aria-label="Resize the session list"></div>
-
-  <section id="centre" aria-label="Session">
-    <div id="none">
-      <h2>No session picked</h2>
-      <p>Type a message below to start one, or pick one on the left.</p>
-    </div>
-    <div id="session" hidden>
-      <bittle-status id="status"></bittle-status>
-      <bittle-timing id="strip"></bittle-timing>
-      <div class="tabs" id="views" role="tablist" aria-label="Session details">
-        <button role="tab" aria-controls="chat-panel">Chat</button>
-        <button role="tab" aria-controls="log-panel">Full log</button>
-        <button role="tab" aria-controls="settings-panel">Settings</button>
-        <span class="spacer"></span>
-        <button id="hide" class="quiet" data-write>Hide session</button>
-      </div>
-      <div id="chat-panel" class="panel" role="tabpanel" aria-label="Chat">
-        <bittle-chat open="0" search></bittle-chat>
-      </div>
-      <div id="log-panel" class="panel" role="tabpanel" aria-label="Full log" hidden>
-        <bittle-chat open="2" search></bittle-chat>
-      </div>
-      <div id="settings-panel" class="panel scroll" role="tabpanel" aria-label="Settings" hidden>
-        <bittle-settings></bittle-settings>
-      </div>
-    </div>
-    <bittle-ask></bittle-ask>
-    <bittle-approval id="approval"></bittle-approval>
-    <div id="composer-bar" class="bar y" aria-label="Resize the text entry"></div>
-    <form id="composer">
-      <div id="failure" role="alert" hidden><span></span><button type="button">Dismiss</button></div>
-      <textarea id="text" autofocus aria-label="Message" placeholder="Message" spellcheck="true"></textarea>
-      <div class="row">
-        <button class="primary" id="send" data-write>Send</button>
-        <button type="button" id="stop" data-write disabled>Stop</button>
-        <label><input type="checkbox" id="notify" data-write> Notify when idle</label>
-        <span id="notify-also" class="dim"></span>
-        <span class="spacer"></span>
-        <button type="button" id="connect" class="quiet away" data-write>Connect</button>
-        <span id="hint" class="dim">Enter sends, Shift+Enter adds a line</span>
-      </div>
-    </form>
+<section id="connections" aria-label="Model connections" hidden><bittle-connections></bittle-connections></section>
+<main>
+  <bittle-table id="sessions" src="/api/sessions" label="Sessions" search follow></bittle-table>
+  <section id="session" aria-label="The session">
+    <bittle-status id="status"></bittle-status>
+    <bittle-chat id="chat"></bittle-chat>
+    <bittle-compose id="compose"></bittle-compose>
+    <p id="error" class="bittle-error" role="alert"></p>
   </section>
 </main>
-
-<dialog id="login-dialog" aria-labelledby="login-title">
-  <header><h2 id="login-title">Log in</h2><button id="to-connections">Connections</button><button data-close>Close</button></header>
-  <div class="content"><bittle-login id="login"></bittle-login></div>
-</dialog>
-
-<dialog id="global-dialog" aria-labelledby="global-title">
-  <header><h2 id="global-title">Settings</h2><button data-close>Close</button></header>
-  <div class="content">
-    <div class="tabs" id="global-tabs" role="tablist" aria-label="Settings groups">
-      <button role="tab" aria-controls="defaults-panel">New sessions</button>
-      <button role="tab" aria-controls="engine-panel">Global</button>
-      <button role="tab" aria-controls="connect-panel">Connections</button>
-    </div>
-    <div id="defaults-panel" role="tabpanel" aria-label="New sessions"><p class="dim">Every new session starts with these.</p><bittle-settings scope="defaults"></bittle-settings></div>
-    <div id="engine-panel" role="tabpanel" aria-label="Global" hidden><bittle-settings scope="global"></bittle-settings></div>
-    <div id="connect-panel" role="tabpanel" aria-label="Connections" hidden><bittle-connect></bittle-connect></div>
-  </div>
-</dialog>
-
-<dialog id="new-dialog" aria-labelledby="new-title">
-  <header><h2 id="new-title">New session</h2><button data-close>Close</button></header>
-  <form class="content" id="new-form">
-    <p class="dim">Anything left empty comes from the default settings.</p>
-    <div class="fields">
-      <label for="new-name">Name</label><input id="new-name" autofocus>
-      <label for="new-path">Folder</label><input id="new-path" placeholder="such as work/reports">
-      <label for="new-backend">Model backend</label><select id="new-backend"></select>
-      <label for="new-model">Model</label><input id="new-model">
-      <label for="new-context">Runs on</label>
-      <select id="new-context">
-        <option value="default">Default</option>
-        <option value="local">This computer</option>
-        <option value="hops">Somewhere else, in one or more hops</option>
-      </select>
-      <div class="wide" id="hops-field" hidden>
-        <div id="hops"></div>
-        <button type="button" id="hop-add">Add a hop</button>
-        <p class="dim">Each hop starts from the one before it, for example a Linux machine, then a container on it.</p>
-      </div>
-      <label for="new-workdir">Working folder</label><input id="new-workdir">
-    </div>
-    <p class="error" id="new-error" role="alert" hidden></p>
-    <p><button class="primary" data-write>Start</button></p>
-  </form>
-</dialog>
-
 </body>
 </html>

@@ -1,8 +1,9 @@
-// Package app is Sophie's shell around the Bittle engine: flags, the listener,
-// the login methods, with Bittle's guard in front.
+// Package app is Sophie's wiring: Bittle's host with the modules Sophie picks,
+// their HTTP behind Bittle's guard, and Sophie's page.
 package app
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -11,37 +12,32 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
-	"github.com/desx/bittle"
-	"github.com/desx/bittle/backend"
-	"github.com/desx/bittle/cli"
+	"github.com/desx/bittle/connections"
 	"github.com/desx/bittle/guard"
-	engineweb "github.com/desx/bittle/legacy/web"
+	"github.com/desx/bittle/history"
+	"github.com/desx/bittle/host"
+	"github.com/desx/bittle/messaging"
+	"github.com/desx/bittle/shell"
+	"github.com/desx/bittle/web"
+	"github.com/desx/bittle/widgets"
+	trak "github.com/desx/trak/go"
 
-	"github.com/desx/sophie/internal/login"
-	"github.com/desx/sophie/internal/web"
+	page "github.com/desx/sophie/internal/web"
 )
 
-// Main runs Sophie and returns the exit code. With a command after the flags
-// it passes that command to Bittle's command line; otherwise it serves.
-func Main(args []string, in io.Reader, out, errOut io.Writer) int {
-	c, rest, err := parseConfig(args, out)
+// Main runs Sophie and returns the exit code.
+func Main(args []string, out, errOut io.Writer) int {
+	c, err := parseConfig(args, out)
 	if errors.Is(err, errDone) {
 		return 0
 	}
 	if err != nil {
 		fmt.Fprintln(errOut, "sophie:", err)
 		return 2
-	}
-	if len(rest) > 0 {
-		// serve is Bittle's bare test page; Sophie serves its own.
-		if rest[0] == "serve" || !cli.IsCommand(rest[0]) {
-			fmt.Fprintf(errOut, "sophie: %q is not a command; see sophie -help\n", rest[0])
-			return 2
-		}
-		return cli.Main(c.engine(nil), rest, in, out, errOut)
 	}
 	if err := serve(c, out, errOut); err != nil {
 		fmt.Fprintln(errOut, "sophie:", err)
@@ -50,18 +46,108 @@ func Main(args []string, in io.Reader, out, errOut io.Writer) int {
 	return 0
 }
 
-// engine is the configuration Sophie gives Bittle.
-func (c Config) engine(logf func(string, ...any)) bittle.Config {
-	return bittle.Config{
-		App:       Name,
-		Version:   Version,
-		File:      c.Data,
-		Folder:    HarnessDir,
-		Prefix:    Prefix,
-		TimeScale: c.TimeScale,
-		Kinds:     []backend.Kind{login.HTTP()},
-		Logf:      logf,
+// Sophie is the host with its modules and their HTTP, not yet guarded.
+type Sophie struct {
+	Host    *host.Host
+	Conns   *connections.Connections
+	Web     *web.Web
+	Handler http.Handler
+}
+
+// Open opens the data file with the modules Sophie picks.
+func Open(c Config, logf func(string, ...any)) (*Sophie, error) {
+	if err := ownFormat(c.Data); err != nil {
+		return nil, err
 	}
+	s := &Sophie{Conns: connections.New(connections.Options{})}
+	h, err := host.Open(host.Options{
+		File:   c.Data,
+		Prefix: Prefix,
+		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(),
+			history.Module(history.Options{File: func() *trak.File { return s.Host.File().File }})},
+		Spec: func(ss *host.Session) (host.Spec, error) {
+			return host.Spec{Model: chosen{s.Conns, c.Use},
+				Runner: shell.Runner(shell.Options{Folder: ".sophie/" + strconv.Itoa(ss.Number())})}, nil
+		},
+		Logf: logf,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("cannot open %s (is Sophie already running?): %w", c.Data, err)
+	}
+	s.Host = h
+	if err = s.Conns.Load(h.File()); err == nil && c.URL != "" {
+		d := connections.Def{Name: c.Use, URL: c.URL, Model: c.Model, Method: "none"}
+		if d.Name == "" {
+			d.Name = "main"
+		}
+		if c.KeyEnv != "" {
+			d.Method, d.Env = "env", c.KeyEnv
+		}
+		old := ""
+		if _, e := s.Conns.Get(d.Name); e == nil {
+			old = d.Name
+		}
+		_, err = s.Conns.Put(old, d)
+	}
+	if err != nil {
+		h.Close()
+		return nil, err
+	}
+	s.Web = web.New(h, web.Options{})
+	mux := http.NewServeMux()
+	mux.Handle("/api/", http.StripPrefix("/api", s.Web))
+	mux.Handle("/api/history", history.Handler(h.File().File))
+	mux.Handle("/api/connections", http.StripPrefix("/api", s.Conns.Handler()))
+	mux.Handle("/api/connections/", http.StripPrefix("/api", s.Conns.Handler()))
+	mux.Handle("/widgets/", http.StripPrefix("/widgets", widgets.Handler(web.Widgets, connections.Widgets)))
+	mux.Handle("/", page.Handler())
+	s.Handler = mux
+	return s, nil
+}
+
+// Close ends the event streams, then the host.
+func (s *Sophie) Close() error {
+	s.Web.Close()
+	return s.Host.Close()
+}
+
+// chosen is the model of the connection named, or of the first one, looked
+// up at each request, so a connection added in the page counts at once.
+type chosen struct {
+	c    *connections.Connections
+	name string
+}
+
+func (m chosen) Chat(ctx context.Context, r host.Request, part func(string)) (host.Reply, error) {
+	name := m.name
+	if all := m.c.List(); name == "" && len(all) > 0 {
+		name = all[0].Name
+	}
+	if name == "" {
+		return host.Reply{}, errors.New("no model connection: add one under Connections")
+	}
+	model, err := m.c.Model(name)
+	if err != nil {
+		return host.Reply{}, err
+	}
+	return model.Chat(ctx, r, part)
+}
+
+// ownFormat refuses a data file that the host would misread: one of the old
+// engine, before Sophie 0.2, or of another program.
+func ownFormat(path string) error {
+	if st, err := os.Stat(path); err != nil || st.Size() == 0 {
+		return nil // a new file
+	}
+	f, err := trak.Open(path)
+	if err == nil {
+		defer f.Close()
+		if f.Schema().Field("sessions.*.kernel") != nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s is not a data file of this Sophie: it is from Sophie 0.1 or another program, and is not read. "+
+		"To start fresh, move it away (and %s.token with it), or name a new file with -data", path, path)
 }
 
 func serve(c Config, out, errOut io.Writer) error {
@@ -71,53 +157,33 @@ func serve(c Config, out, errOut io.Writer) error {
 		return err
 	}
 	defer ln.Close()
-
-	e, err := bittle.Open(c.engine(logger.Printf))
+	s, err := Open(c, logger.Printf)
 	if err != nil {
-		return fmt.Errorf("cannot open %s (is Sophie already running?): %w", c.Data, err)
+		return err
 	}
-	defer e.Close()
+	defer s.Close()
 
 	addr := ln.Addr().(*net.TCPAddr)
-	// Bittle's guard: a token on loopback too, kept across restarts in a
-	// private file next to the data, and a one-time login link to print.
-	tokens := c.Data + ".token"
-	g, err := guard.New(guard.Options{Token: c.Token, Addr: reachable(addr), File: tokens,
-		CSP: "style-src 'self' 'unsafe-inline'; img-src 'self' data:"})
+	// A token on loopback too, kept in a private file next to the data, and
+	// a one-time login link to print.
+	g, err := guard.New(guard.Options{Token: c.Token, Addr: reachable(addr), File: c.Data + ".token"})
 	if err != nil {
 		return err
 	}
-	_, token, err := guard.ReadTokenFile(tokens)
-	if err != nil {
-		return err
-	}
-	mux := http.NewServeMux()
-	mux.Handle("/bittle/", http.StripPrefix("/bittle", engineweb.Handler(e)))
-	mux.Handle("/", web.Handler())
-	base := "http://" + reachable(addr)
-	if err := e.SetAddr(base+"/bittle", token); err != nil {
-		return err
-	}
-	page := g.URL()
-
 	// Event streams never end by themselves, so there is no write timeout, and
 	// stopping closes connections instead of waiting for them.
-	srv := &http.Server{Handler: g.Wrap(mux), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
-	// Say which signal stops it, so that an unexpected stop names its cause.
+	srv := &http.Server{Handler: g.Wrap(s.Handler), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sigs)
 	go func() {
-		fmt.Fprintf(errOut, "sophie: stopping on %v\n", <-sigs)
+		fmt.Fprintf(errOut, "sophie: stopping on %v\n", <-sigs) // an unexpected stop names its cause
 		srv.Close()
 	}()
 
-	fmt.Fprintf(out, "%s %s\n\n  %s\n\nData: %s\nPress Ctrl+C to stop.\n", Name, Version, page, c.Data)
+	fmt.Fprintf(out, "%s %s\n\n  %s\n\nData: %s\nPress Ctrl+C to stop.\n", Name, Version, g.URL(), c.Data)
 	if !addr.IP.IsLoopback() {
 		fmt.Fprintln(out, "Listening beyond this machine, without encryption. Anyone who can read the traffic can run commands here.")
-	}
-	if c.Open {
-		openBrowser(page)
 	}
 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 		return err
