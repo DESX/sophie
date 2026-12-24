@@ -8,8 +8,9 @@
 // CHROMIUM may name the browser program.
 //
 // It serves an OpenAI-style chat-completions endpoint on a free loopback port,
-// whose replies follow messaging's rule (each opens with the start call), and
-// starts the given Sophie on it with a temporary home folder and data file.
+// whose replies follow messaging's rule (each opens with the start call),
+// starts the given Sophie with a temporary home folder and data file, and adds
+// a connection to that endpoint through Bittle's connections API.
 // It runs the checks in order, stops Sophie and removes the folder unless
 // KEEP=1. Screenshots go to the folder in SHOTS, if set. Exit code 1 if a
 // check failed.
@@ -73,7 +74,7 @@ let server, login = '', stopping = false;
 const token = () => readFileSync(data + '.token', 'utf8').split('\n')[1];
 async function start() {
   stopping = false;
-  server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', data, '-url', `http://127.0.0.1:${modelPort}/v1`, '-model', 'fake'], {
+  server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', data], {
     cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config') }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -133,6 +134,11 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !expected) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
 
+  await check('a model connection is added through the API', async () => {
+    const r = await api('connections', { method: 'POST', body: JSON.stringify({ name: 'main', url: `http://127.0.0.1:${modelPort}/v1`, model: 'fake', method: 'none' }) });
+    ok(r.status === 201, `${r.status} ${await r.text()}`);
+  });
+
   await check('the printed login link opens the page', async () => {
     await page.goto(login);
     await page.waitForURL(base, { timeout: 5000 });
@@ -142,8 +148,9 @@ try {
 
   let n = 0;
   await check('a new session starts and is picked', async () => {
-    await page.fill('#start input', 'first');
-    await page.click('#start button');
+    await page.click('button[aria-controls=new]');
+    await page.fill('#new-form input', 'first');
+    await page.click('#new-form .b-start');
     await page.waitForURL(/#\d+$/);
     n = Number(new URL(page.url()).hash.slice(1));
     await until((n) => document.querySelector('#sessions [aria-selected=true]')?.textContent.includes('first'), n);
@@ -197,13 +204,27 @@ try {
     await until(() => document.querySelector('#sessions [aria-selected=true]')?.textContent.includes('idle'), null, 3000);
   });
 
-  await check('the connection from -url is ready in the Connections panel', async () => {
-    await page.click('#show-connections');
-    await until(() => document.querySelector('#connections')?.textContent.includes('fake'));
+  await check('the connection is ready in the settings, with the defaults and globals', async () => {
+    await page.click('button[aria-controls=settings]');
+    await until(() => document.querySelector('#settings bittle-connections')?.textContent.includes('fake'));
+    await until(() => document.querySelector('#settings bittle-settings[scope=defaults]')?.textContent.includes('Approval mode'));
     const c = await (await api('connections/main')).json();
     ok(c.state === 'ready' && c.method === 'none', JSON.stringify(c));
-    await shot('03-connections');
-    await page.click('#show-connections');
+    await shot('03-settings');
+    await page.click('button[aria-controls=settings]');
+  });
+
+  await check('in approval mode a program waits, and runs once approved', async () => {
+    const r = await api('settings/set', { method: 'POST', body: JSON.stringify({ scope: 'session', session: n, name: 'approve', value: 'true' }) });
+    ok(r.ok, await r.text());
+    await say('please approve this');
+    await page.locator('#approve .b-head', { hasText: 'waits for your approval' }).waitFor();
+    await shot('04-approval');
+    await page.locator('#approve button', { hasText: 'Approve' }).click();
+    await chatHas('please approve this');
+    await until((n) => document.querySelectorAll('#chat article').length > 0 && [...document.querySelectorAll('#chat article')].filter((a) => a.textContent.includes('Finished: 3 steps')).length >= 2, n);
+    ok(await page.locator('#approve').isHidden(), 'the approval stays');
+    await api('settings/reset', { method: 'POST', body: JSON.stringify({ scope: 'session', session: n, name: 'approve' }) });
   });
 
   await check('a reload returns to the session, with the whole chat', async () => {
@@ -214,7 +235,8 @@ try {
   });
 
   await check('a second session, picked in the table', async () => {
-    const s = await (await api('sessions', { method: 'POST', body: JSON.stringify({ name: 'second', text: 'hi there' }) })).json();
+    const s = await (await api('settings/start', { method: 'POST', body: JSON.stringify({ name: 'second' }) })).json();
+    await api(`sessions/${s.n}/send`, { method: 'POST', body: JSON.stringify({ text: 'hi there' }) });
     await until((name) => [...document.querySelectorAll('#sessions [role=row]')].some((r) => r.textContent.includes(name)), 'second');
     await page.locator('#sessions [role=row]', { hasText: 'second' }).click();
     await page.waitForURL(new RegExp(`#${s.n}$`));

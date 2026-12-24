@@ -18,17 +18,14 @@ const (
 	defaultAddr = "127.0.0.1:7717"
 )
 
-// Config is everything that can be set. Every field has a default, so an
-// empty command line works.
+// Config is what is set before the page is open; everything else is set in
+// the page, through Bittle's settings and connections. Every field has a
+// default, so an empty command line works.
 type Config struct {
 	Addr    string // host:port to listen on
 	AddrSet bool   // Addr was given, so do not fall back to another port
 	Data    string // the trak file
 	Token   string // access token; empty: the one kept from the last start, or a new one
-	Use     string // the connection that sessions use; empty: the first by name
-	URL     string // if set, the connection Use (or "main") is defined with it at start
-	Model   string // its model's name; empty sends none
-	KeyEnv  string // the environment variable that holds its key; empty: no login
 }
 
 // errDone means the arguments were handled in full, as with -version.
@@ -41,15 +38,11 @@ func parseConfig(args []string, out io.Writer) (Config, error) {
 	fs.StringVar(&c.Addr, "addr", defaultAddr, "address to listen on")
 	fs.StringVar(&c.Data, "data", "", "trak file that holds all sessions (default: sophie/sophie.trak in the user's configuration folder)")
 	fs.StringVar(&c.Token, "token", "", "access token, at least 22 letters and digits (default: the one kept next to the data file, or a new one)")
-	fs.StringVar(&c.Use, "use", "", "the model connection that sessions use (default: the first by name)")
-	fs.StringVar(&c.URL, "url", "", "define the connection -use, or main, at start: its OpenAI-style endpoint, up to and including the version, such as http://127.0.0.1:11434/v1")
-	fs.StringVar(&c.Model, "model", "", "with -url: the model's name, as the endpoint knows it")
-	fs.StringVar(&c.KeyEnv, "key-env", "", "with -url: the environment variable that holds the endpoint's key (default: no login)")
 	version := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fs.SetOutput(out)
-			fmt.Fprintf(out, "%s %s\n\nusage: sophie [flags]   start, and print a login link\n\nflags:\n", Name, Version)
+			fmt.Fprintf(out, "%s %s\n\nusage: sophie [flags]   start, and print a login link; the model and\n                        everything else are set in the page\n\nflags:\n", Name, Version)
 			fs.PrintDefaults()
 			return c, errDone
 		}

@@ -12,16 +12,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/desx/bittle/approve"
 	"github.com/desx/bittle/connections"
 	"github.com/desx/bittle/guard"
 	"github.com/desx/bittle/history"
 	"github.com/desx/bittle/host"
 	"github.com/desx/bittle/messaging"
-	"github.com/desx/bittle/shell"
+	"github.com/desx/bittle/settings"
 	"github.com/desx/bittle/web"
 	"github.com/desx/bittle/widgets"
 	trak "github.com/desx/trak/go"
@@ -48,58 +48,48 @@ func Main(args []string, out, errOut io.Writer) int {
 
 // Sophie is the host with its modules and their HTTP, not yet guarded.
 type Sophie struct {
-	Host    *host.Host
-	Conns   *connections.Connections
-	Web     *web.Web
-	Handler http.Handler
+	Host     *host.Host
+	Conns    *connections.Connections
+	Settings *settings.Settings
+	Web      *web.Web
+	Handler  http.Handler
 }
 
 // Open opens the data file with the modules Sophie picks.
-func Open(c Config, logf func(string, ...any)) (*Sophie, error) {
-	if err := ownFormat(c.Data); err != nil {
+func Open(data string, logf func(string, ...any)) (*Sophie, error) {
+	if err := ownFormat(data); err != nil {
 		return nil, err
 	}
 	s := &Sophie{Conns: connections.New(connections.Options{})}
-	h, err := host.Open(host.Options{
-		File:   c.Data,
+	approval := approve.New(approve.Options{On: func(ss *host.Session) bool { return s.Settings.Values(ss.Number()).Bool("approve") }})
+	defs := append(settings.BuiltIn(), settings.Setting{Name: "approve", Label: "Approval mode", Kind: settings.Bool,
+		Default: "false", Help: "Each program waits until you approve, edit or reject it"})
+	defs[0].Help = "The model connection that answers; empty: the first one by name"
+	var err error
+	s.Settings, s.Host, err = settings.Open(settings.Options{Settings: defs, Model: s.model}, host.Options{
+		File:   data,
 		Prefix: Prefix,
-		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(),
+		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(), approval.Module(),
 			history.Module(history.Options{File: func() *trak.File { return s.Host.File().File }})},
-		Spec: func(ss *host.Session) (host.Spec, error) {
-			return host.Spec{Model: chosen{s.Conns, c.Use},
-				Runner: shell.Runner(shell.Options{Folder: ".sophie/" + strconv.Itoa(ss.Number())})}, nil
-		},
+		Gate: approval.Gate,
 		Logf: logf,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("cannot open %s (is Sophie already running?): %w", c.Data, err)
+		return nil, fmt.Errorf("cannot open %s (is Sophie already running?): %w", data, err)
 	}
-	s.Host = h
-	if err = s.Conns.Load(h.File()); err == nil && c.URL != "" {
-		d := connections.Def{Name: c.Use, URL: c.URL, Model: c.Model, Method: "none"}
-		if d.Name == "" {
-			d.Name = "main"
-		}
-		if c.KeyEnv != "" {
-			d.Method, d.Env = "env", c.KeyEnv
-		}
-		old := ""
-		if _, e := s.Conns.Get(d.Name); e == nil {
-			old = d.Name
-		}
-		_, err = s.Conns.Put(old, d)
-	}
-	if err != nil {
-		h.Close()
+	if err := s.Conns.Load(s.Host.File()); err != nil {
+		s.Host.Close()
 		return nil, err
 	}
-	s.Web = web.New(h, web.Options{})
+	s.Web = web.New(s.Host, web.Options{})
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", s.Web))
-	mux.Handle("/api/history", history.Handler(h.File().File))
+	mux.Handle("/api/history", history.Handler(s.Host.File().File))
 	mux.Handle("/api/connections", http.StripPrefix("/api", s.Conns.Handler()))
 	mux.Handle("/api/connections/", http.StripPrefix("/api", s.Conns.Handler()))
-	mux.Handle("/widgets/", http.StripPrefix("/widgets", widgets.Handler(web.Widgets, connections.Widgets)))
+	mux.Handle("/api/settings/", http.StripPrefix("/api/settings", s.Settings.Handler()))
+	mux.Handle("/api/approve/", http.StripPrefix("/api/approve/", approval.Handler(s.Host)))
+	mux.Handle("/widgets/", http.StripPrefix("/widgets", widgets.Handler(web.Widgets, connections.Widgets, settings.Widgets, approve.Widgets)))
 	mux.Handle("/", page.Handler())
 	s.Handler = mux
 	return s, nil
@@ -111,22 +101,23 @@ func (s *Sophie) Close() error {
 	return s.Host.Close()
 }
 
-// chosen is the model of the connection named, or of the first one, looked
-// up at each request, so a connection added in the page counts at once.
-type chosen struct {
-	c    *connections.Connections
-	name string
+// model is the model setting's connection; with none named, the first one
+// by name, looked up at each request, so a connection added later counts.
+func (s *Sophie) model(name string) (host.Model, error) {
+	if name != "" {
+		return s.Conns.Model(name)
+	}
+	return first{s.Conns}, nil
 }
 
-func (m chosen) Chat(ctx context.Context, r host.Request, part func(string)) (host.Reply, error) {
-	name := m.name
-	if all := m.c.List(); name == "" && len(all) > 0 {
-		name = all[0].Name
+type first struct{ c *connections.Connections }
+
+func (m first) Chat(ctx context.Context, r host.Request, part func(string)) (host.Reply, error) {
+	all := m.c.List()
+	if len(all) == 0 {
+		return host.Reply{}, errors.New("no model connection: add one under Settings, Connections")
 	}
-	if name == "" {
-		return host.Reply{}, errors.New("no model connection: add one under Connections")
-	}
-	model, err := m.c.Model(name)
+	model, err := m.c.Model(all[0].Name)
 	if err != nil {
 		return host.Reply{}, err
 	}
@@ -157,7 +148,7 @@ func serve(c Config, out, errOut io.Writer) error {
 		return err
 	}
 	defer ln.Close()
-	s, err := Open(c, logger.Printf)
+	s, err := Open(c.Data, logger.Printf)
 	if err != nil {
 		return err
 	}

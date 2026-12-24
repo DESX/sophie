@@ -33,7 +33,7 @@ func main() {
 	if _, err := os.Stat(*data); *data == "" || err == nil {
 		log.Fatal("gen: name a new file with -data")
 	}
-	s, err := app.Open(app.Config{Data: *data}, log.Printf)
+	s, err := app.Open(*data, log.Printf)
 	if err == nil {
 		err = s.Close()
 	}

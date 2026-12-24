@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/desx/bittle/connections"
 	trak "github.com/desx/trak/go"
 )
 
@@ -22,14 +23,14 @@ func TestParseConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != defaultAddr || c.AddrSet || c.URL != "" {
+	if c.Addr != defaultAddr || c.AddrSet || c.Token != "" {
 		t.Errorf("defaults: %+v", c)
 	}
 	if want := filepath.Join(dir, "config", "sophie", "sophie.trak"); c.Data != want {
 		t.Errorf("data file %q, want %q", c.Data, want)
 	}
-	c, err = parseConfig([]string{"-addr", "127.0.0.1:9000", "-data", "x.trak", "-url", "http://h/v1", "-model", "m"}, &bytes.Buffer{})
-	if err != nil || !c.AddrSet || !filepath.IsAbs(c.Data) || c.URL != "http://h/v1" || c.Model != "m" {
+	c, err = parseConfig([]string{"-addr", "127.0.0.1:9000", "-data", "x.trak"}, &bytes.Buffer{})
+	if err != nil || !c.AddrSet || !filepath.IsAbs(c.Data) {
 		t.Errorf("got %+v, %v", c, err)
 	}
 	if _, err := parseConfig([]string{"session", "list"}, &bytes.Buffer{}); err == nil {
@@ -40,7 +41,7 @@ func TestParseConfig(t *testing.T) {
 		t.Errorf("-version: %v, %q", err, out.String())
 	}
 	out.Reset()
-	if _, err := parseConfig([]string{"-help"}, &out); !errors.Is(err, errDone) || !strings.Contains(out.String(), "-url") {
+	if _, err := parseConfig([]string{"-help"}, &out); !errors.Is(err, errDone) || !strings.Contains(out.String(), "-data") {
 		t.Errorf("-help: %v, %q", err, out.String())
 	}
 }
@@ -58,7 +59,7 @@ func TestOwnFormat(t *testing.T) {
 	if err := ownFormat(old); err == nil || !strings.Contains(err.Error(), "start fresh") {
 		t.Errorf("an old file: %v", err)
 	}
-	if _, err := Open(Config{Data: old}, nil); err == nil {
+	if _, err := Open(old, nil); err == nil {
 		t.Error("Open took an old file")
 	}
 	os.WriteFile(filepath.Join(dir, "junk"), []byte("not trak"), 0o600)
@@ -70,22 +71,27 @@ func TestOwnFormat(t *testing.T) {
 		t.Error("a new or empty file was refused")
 	}
 	mine := filepath.Join(dir, "new.trak")
-	s, err := Open(Config{Data: mine, URL: "http://127.0.0.1:1/v1", Model: "m"}, nil)
+	s, err := Open(mine, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c, err := s.Conns.Get("main"); err != nil || c.Model != "m" || c.Method != "none" {
-		t.Errorf("the connection from -url: %+v %v", c, err)
+	if _, err := s.Conns.Put("", connections.Def{Name: "main", URL: "http://127.0.0.1:1/v1", Method: "none"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Settings.Set("defaults", 0, "approve", "true"); err != nil {
+		t.Errorf("Sophie's approve setting: %v", err)
+	}
+	if err := s.Settings.Set("defaults", 0, "model", "nothing"); err == nil {
+		t.Error("a model with no connection was taken")
 	}
 	s.Close()
-	// Again with another model: the definition is replaced, not doubled.
-	s, err = Open(Config{Data: mine, URL: "http://127.0.0.1:1/v1", Model: "n", KeyEnv: "SOME_KEY"}, nil)
-	if err != nil {
+	// Opened again: the file is the host's, and what was set is there.
+	if s, err = Open(mine, nil); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if all := s.Conns.List(); len(all) != 1 || all[0].Model != "n" || all[0].Env != "SOME_KEY" {
-		t.Errorf("connections after a second start: %+v", all)
+	if all := s.Conns.List(); len(all) != 1 || !s.Settings.Values(0).Bool("approve") {
+		t.Errorf("after a second start: %+v, %v", all, s.Settings.Values(0))
 	}
 }
 

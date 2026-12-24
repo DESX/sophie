@@ -72,7 +72,7 @@ try {
   const sophie = await context.newPage();
   await sophie.goto(page);
   await sophie.waitForURL(base);
-  await sophie.waitForSelector('#start input');
+  await sophie.waitForSelector('#sessions');
   await fetch(base + 'api/sessions', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'X-Bittle': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'mine' }) });
 
   const report = async (where, r) => {

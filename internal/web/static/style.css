@@ -1,19 +1,24 @@
-/* Sophie's layout. The widgets bring their own look from bittle.css and chat.css. */
+/* Sophie's layout. The widgets bring their own look from bittle.css, chat.css and
+   approve.css; the settings editor's rows are laid out here, as Bittle's example does. */
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; color: var(--bittle-fg); background: var(--bittle-bg); font: var(--bittle-font); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 12px; border-bottom: 1px solid var(--bittle-line); }
 header h1 { font-size: 16px; margin: 0; }
-header form { display: flex; gap: 6px; }
 input, button { font: inherit; }
 #link { margin-left: auto; color: var(--bittle-dim); }
 #link[data-state=down] { color: var(--bittle-trouble); }
-#connections { max-height: 45vh; overflow: auto; padding: 8px 12px; border-bottom: 1px solid var(--bittle-line); }
+h2 { font-size: 14px; margin: 12px 0 4px; }
+.panel { max-height: 45vh; overflow: auto; padding: 4px 12px 8px; border-bottom: 1px solid var(--bittle-line); flex: none; }
+.row { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-bottom: 1px solid var(--bittle-line); }
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; }
 #sessions { border-right: 1px solid var(--bittle-line); }
 #session { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #session[hidden] { display: none; }
-#status { padding: 6px 12px; border-bottom: 1px solid var(--bittle-line); }
+#status { flex: 1; padding: 6px 12px; }
 #chat { flex: 1; height: auto; min-height: 0; }
+#approve { margin: 4px 12px; }
 #compose { border-top: 1px solid var(--bittle-line); }
-#error:empty { display: none; }
+.panel .b-setting { display: grid; grid-template-columns: 9em 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
+.panel .b-setting > .b-help, .panel .b-setting > .bittle-error, .panel .b-setting > fieldset { grid-column: 1 / -1; }
+.panel .b-setting.b-own > label { font-weight: 600; }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; grid-template-rows: 30% 1fr; } }

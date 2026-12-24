@@ -1,20 +1,24 @@
 // Sophie's page: the sessions table on the left; the picked session's status,
-// chat and compose box on the right; the model connections on demand. Every
-// part is a Bittle widget; this file only connects them. The picked session
-// is in the address, as #N.
-import { post, subscribe, connection } from '/widgets/client.js';
+// chat, approval and compose box on the right; the new-session form and the
+// settings on demand. Every part is a Bittle widget; this file only connects
+// them. The picked session is in the address, as #N.
+import { subscribe, connection } from '/widgets/client.js';
 import '/widgets/table.js';
 import '/widgets/status.js';
 import '/widgets/chat.js';
 import '/widgets/compose.js';
 import '/widgets/connections.js';
+import '/widgets/settings.js';
+import '/widgets/new-session.js';
+import '/widgets/approve.js';
 
 const $ = (id) => document.getElementById(id);
 const table = $('sessions');
 
 function show() {
   const n = Number(location.hash.slice(1)) || 0;
-  for (const id of ['status', 'chat', 'compose']) $(id).session = n;
+  for (const id of ['status', 'chat', 'approve', 'compose']) $(id).session = n;
+  $('own-settings').setAttribute('session', String(n));
   table.selected = n ? String(n) : null;
   $('session').hidden = !n;
 }
@@ -22,26 +26,21 @@ addEventListener('hashchange', show);
 show();
 
 table.addEventListener('select', (e) => { location.hash = String(e.detail.row.cells.n); });
-$('start').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = e.target.elements.name;
-  try {
-    const s = await post('sessions', { name: name.value });
-    name.value = '';
-    $('error').textContent = '';
-    table.refresh();
-    location.hash = String(s.n);
-    $('compose').querySelector('textarea')?.focus();
-  } catch (err) {
-    $('error').textContent = err.message;
-  }
+$('new-form').addEventListener('started', (e) => {
+  toggle(document.querySelector('[aria-controls=new]'), false);
+  table.refresh();
+  location.hash = String(e.detail.n);
+  $('compose').querySelector('textarea')?.focus();
 });
 
-$('show-connections').addEventListener('click', (e) => {
-  const open = $('connections').hidden;
-  $('connections').hidden = !open;
-  e.target.setAttribute('aria-expanded', String(open));
-});
+// A button with aria-controls shows and hides its panel.
+function toggle(button, open) {
+  $(button.getAttribute('aria-controls')).hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+}
+for (const b of document.querySelectorAll('button[aria-controls]')) {
+  b.addEventListener('click', () => toggle(b, b.getAttribute('aria-expanded') !== 'true'));
+}
 
 // The table follows the sessions' states and names, a few times a second.
 let soon = 0;
