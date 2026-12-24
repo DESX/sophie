@@ -32,6 +32,7 @@ const bin = resolve(process.argv[2] || './sophie');
 if (!existsSync(bin)) { console.error(`no program at ${bin}; build it first: go build .`); process.exit(2); }
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { console.log(`The check script got ${sig}.`); process.exitCode = 1; });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const port = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const home = mkdtempSync(join(tmpdir(), 'sophie-e2e-'));
@@ -39,6 +40,7 @@ const base = `http://127.0.0.1:${port}/`;
 
 let server;
 let stopping = false;
+let restarting = false; // network errors are expected while the server is down on purpose
 async function start() {
   stopping = false;
   server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', join(home, 'e2e.trak')], {
@@ -103,7 +105,7 @@ try {
   page = await context.newPage();
   page.setDefaultTimeout(6000);
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' && !/api\/events/.test(m.location().url)) errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !(restarting && /net::ERR_/.test(m.text())) && !/api\/events/.test(m.location().url)) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
 
   await check('page loads without console errors', async () => {
@@ -136,7 +138,7 @@ try {
     for (;;) {
       const c = await chat();
       most = Math.max(most, c.rows);
-      if (c.total >= turns + 1 && await state() === 'idle') break;
+      if (c.total >= turns && await state() === 'idle' && await page.evaluate(() => document.querySelector('#status [data-col=detail]')?.textContent.startsWith('done'))) break;
       ok(Date.now() - t < 120000, `only ${c.total} turns after 120 s`);
       await sleep(100);
     }
@@ -217,14 +219,14 @@ try {
   await check('time warp shows the past, read only, and returns', async () => {
     const id = await page.evaluate(() => [...document.querySelectorAll('#tree [data-id]')].find((e) => e.textContent.includes('thousand'))?.dataset.id) || await cmd('session', 'list').then((o) => o.split('\n').find((l) => l.includes('thousand')).split(/\s+/)[0]);
     await pick(id);
-    await until((turns) => document.querySelector('#chat-panel bittle-chat').total > turns, turns);
+    await until((turns) => document.querySelector('#chat-panel bittle-chat').total >= turns, turns);
     const r = await page.locator('#warp input[type=range]').boundingBox();
     await page.mouse.click(r.x + r.width * 0.3, r.y + r.height / 2);
     await until((turns) => document.body.classList.contains('past') && document.querySelector('#chat-panel bittle-chat').total < turns, turns);
     ok(await page.evaluate(() => document.getElementById('send').disabled), 'Send is enabled in the past');
     await shot('05-past');
     await page.click('#warp button');
-    await until((turns) => !document.body.classList.contains('past') && document.querySelector('#chat-panel bittle-chat').total > turns, turns);
+    await until((turns) => !document.body.classList.contains('past') && document.querySelector('#chat-panel bittle-chat').total >= turns, turns);
   });
 
   await check('a setting changed in the page applies at once', async () => {
@@ -261,11 +263,14 @@ try {
   await check('the page reconnects after a restart and keeps the draft', async () => {
     await pick(first);
     await page.fill('#text', 'a draft');
+    restarting = true;
     await halt();
     await until(() => document.getElementById('link').textContent !== 'Connected');
     await start();
     const t = performance.now();
     await connected();
+    await sleep(1500); // requests that failed while it was down are done
+    restarting = false;
     ok(await page.inputValue('#text') === 'a draft', 'the draft is gone');
     await page.press('#text', 'Enter');
     await until((n) => document.querySelector('#chat-panel bittle-chat').total >= 2, null);

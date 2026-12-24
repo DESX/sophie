@@ -2,13 +2,20 @@
 
 Sophie runs with the built-in test backend, seen in a real browser on Linux. No fault is known to be open. It has not been used with a real model.
 
-It is built with Bittle `3b19d3f` and trak `7cd4a56`, as `go.mod` says. A clean clone builds for Linux with an empty module cache; it also compiles for Windows.
+It is built with Bittle `3de9ca9` and trak `7cd4a56`, as `go.mod` says. A clean clone builds for Linux with an empty module cache; it also compiles for Windows.
 
-**Pending: the kernel.** Bittle's kernel is merged into its `main`, but the engine Sophie runs on does not use it yet, and the kernel's own names are private. Sophie switches when Bittle's engine runs on the kernel, or exports a host Sophie can mount; see [NEEDS.md](NEEDS.md).
+**Pending: the kernel.** Bittle's kernel is merged into its `main` and exported as `kernel.Machine`, but the engine Sophie runs on does not use it yet. A host built on it inside Sophie would be engine logic, which belongs in Bittle. Sophie switches when Bittle's engine runs on the kernel, or exports a host Sophie can mount; see [NEEDS.md](NEEDS.md).
 
 ## Tests
 
 `go test ./...` takes about two seconds. It covers the access guard (other sites, foreign host names, the token by address, cookie and bearer), the login methods (with a local token server: both grants, expiry as number or text, refusals, a redirect that must not be followed), the flags, the fallback to a free port, and that every file the page names is served with a type browsers accept. Each test was checked by breaking the code it covers on purpose: 9 breaks, all caught.
+
+## Round 5, 2026-12-24, with Bittle `3de9ca9`
+
+* **The real task again**, same model and words: done in 1 turn. The model made the file, counted its lines and ended the run with `done: Created notes.txt with numbers 1 to 5. The file has 5 lines.`
+* **Failing endpoints:** a refused connection and an unknown model show `failing` on their buttons; an endpoint that never answers is given up after its `silence` setting.
+* **Browser checks:** all 12 pass (100 turns, `TURNS=100`, on a quieter machine: 0.9 s; idle 86 ms after Stop).
+* **Unexplained:** in 2 of about 9 runs the test's Sophie (exit code 0, as after a stop signal) and its browser ended at the same moment, while the check script itself got no signal. They are in different process groups, so one group kill can't take both. A trace of every kill made by Sophie, its runner and its scripts showed only liveness probes and the kills of a script's own group after Stop. It didn't happen under the trace. My guess, not proven: another program on this busy machine killing processes by name.
 
 ## Round 4, 2026-12-24
 
