@@ -30,7 +30,7 @@ The browser checks are now a script in the repository, `e2e/run.mjs` (see the RE
 
 Also on 2026-12-24, by hand:
 
-* **A real model, for the first time.** A connection to a local model server was added in the page's Connections form, and a session started on it with the New dialog. Model qwen3.5:4b, effort `none`. It made the file it was asked for and counted its lines in its third turn, but never ended: NEEDS.md item 4.
+* **A real model, for the first time.** A connection to a local model server was added in the page's Connections form, and a session started on it with the New dialog. Model qwen3.5:4b, effort `none`. It made the file it was asked for and counted its lines in its third turn, but never ended, because a reply that only called `done` was refused. Fixed in Bittle since; see round 5.
 * **Failing endpoints.** A refused connection and an unknown model show `trouble` with the right reason in the status bar. The backend's own button still says `ready` (NEEDS 3). An endpoint that never answers leaves the session `waiting` with no end (NEEDS 2); Stop ends it in 68 ms.
 * **Fixed in Sophie:** Stop was enabled while the session was idle. It now follows the session's state, from live events as well as the session list.
 
