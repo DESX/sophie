@@ -30,7 +30,7 @@ type Config struct {
 	Addr      string // host:port to listen on
 	AddrSet   bool   // Addr was given, so do not fall back to another port
 	Data      string // the trak file
-	Token     string // access token; required off loopback, made up if empty
+	Token     string // access token; empty: the one kept from the last start, or a new one
 	TimeScale float64
 	Open      bool // open the page in the browser
 }
@@ -46,7 +46,7 @@ func parseConfig(args []string, out io.Writer) (Config, []string, error) {
 	fs.SetOutput(io.Discard) // the caller prints the error
 	fs.StringVar(&c.Addr, "addr", defaultAddr, "address to listen on")
 	fs.StringVar(&c.Data, "data", "", "trak file that holds all sessions and settings (default: in the user's configuration folder)")
-	fs.StringVar(&c.Token, "token", "", "access token, used only when listening beyond this machine (default: a new one each start)")
+	fs.StringVar(&c.Token, "token", "", "access token, at least 22 letters and digits (default: the one kept next to the data file, or a new one)")
 	fs.Float64Var(&c.TimeScale, "time-scale", 1, "run every engine timer this many times faster, for testing")
 	fs.BoolVar(&c.Open, "open", false, "open the page in the default browser")
 	version := fs.Bool("version", false, "print the version and exit")

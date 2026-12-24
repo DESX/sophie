@@ -9,7 +9,7 @@
 // the length. PLAYWRIGHT and CHROMIUM as in run.mjs. Exit code 1 on a miss.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, existsSync, copyFileSync, renameSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, copyFileSync, renameSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -29,7 +29,8 @@ const data = join(home, 'ten.trak');
 const port = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const base = `http://127.0.0.1:${port}/`;
 
-let server, stopping = false;
+let server, stopping = false, login = '';
+const token = () => readFileSync(data + '.token', 'utf8').split('\n')[1];
 async function start() {
   server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', data], { cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config') }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
@@ -37,7 +38,7 @@ async function start() {
   server.stderr.on('data', (d) => { out += d; });
   server.on('exit', (code, sig) => { if (!stopping) console.log(`Sophie ended by itself: code ${code}, signal ${sig}\n${out.slice(-1000)}`); });
   const t = Date.now();
-  while (!out.includes(base)) { if (server.exitCode !== null || Date.now() - t > 10000) throw new Error('Sophie did not start:\n' + out); await sleep(20); }
+  while (!(login = out.match(/http:\/\/\S+\/_bittle\/login\?code=\S+/)?.[0])) { if (server.exitCode !== null || Date.now() - t > 10000) throw new Error('Sophie did not start:\n' + out); await sleep(20); }
   return Date.now() - t;
 }
 async function halt() {
@@ -50,7 +51,7 @@ async function halt() {
   stopping = false;
 }
 async function cmd(...args) {
-  const r = await fetch(base + 'bittle/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bittle': '1' }, body: JSON.stringify({ args }) });
+  const r = await fetch(base + 'bittle/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bittle': '1', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ args }) });
   const j = await r.json();
   if (j.code !== 0) throw new Error(args.join(' ') + ': ' + j.out);
   return j.out.trim();
@@ -90,6 +91,7 @@ try {
   const frames = () => page.evaluate(() => { window.gaps = []; window.most = 0; let l = performance.now(); (function f() { const n = performance.now(); gaps.push(n - l); l = n; most = Math.max(most, document.querySelectorAll('#chat-panel bittle-chat tbody tr').length); window.raf = requestAnimationFrame(f); })(); });
   const gaps = () => page.evaluate(() => { cancelAnimationFrame(window.raf); const s = gaps.slice(1).sort((a, b) => a - b); return { rows: most, median: Math.round(s[s.length >> 1]), p99: Math.round(s[Math.floor(s.length * 0.99)]), worst: Math.round(s.at(-1)) }; });
 
+  await page.goto(login); // sets the cookie
   // open
   let t = performance.now();
   await page.goto(base + '#' + id);

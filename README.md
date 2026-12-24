@@ -24,7 +24,7 @@ This makes one program, `sophie`, with the web page inside. Go fetches Bittle an
 ./sophie
 ```
 
-1. Open the address it prints, normally `http://127.0.0.1:7717/`.
+1. Open the login link it prints, normally `http://127.0.0.1:7717/_bittle/login?code=…`.
 2. Type `hello` and press Enter. A session starts and answers.
 3. Send `@repeat 20` to see it work: 20 turns that make small files in a folder `fake-work` in your home folder.
 
@@ -38,9 +38,11 @@ Press Ctrl+C in the terminal to stop. Sessions are kept and there again at the n
 
 ## Who can reach it
 
-Sophie listens on this machine only, and there it asks for **no access token**: every user of the same machine can open the page and run commands as you. Don't run it like this on a machine you share.
+Every request needs Sophie's access token, on this machine too. The address Sophie prints is a one-time login link: open it, and the browser keeps the token in a cookie. A used link is worth nothing, so a copy left in the browser's history can't let anyone in. The token is kept next to the data file (`sophie.trak.token`, readable by you only), so after a restart an open page and the command line go on; delete that file for a new token.
 
-With `-addr` it can listen beyond this machine. Then every request needs the token in the printed address, but nothing is encrypted. Put it behind something that encrypts, or use a tunnel.
+The token keeps out other users and other web pages. It does not keep out programs that run as you: the model's own scripts run as you, so they can read that file too. For anything you don't trust a model with, give its sessions a container or another account.
+
+With `-addr` Sophie can listen beyond this machine, but nothing is encrypted. Put it behind something that encrypts, or use a tunnel.
 
 ## How it fits together
 

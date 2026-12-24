@@ -12,7 +12,7 @@
 // own rules. PLAYWRIGHT and CHROMIUM as in run.mjs. Exit code 1 if an attempt got through.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -66,9 +66,10 @@ try {
   server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', join(home, 'f.trak')], { cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config') }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   server.stdout.on('data', (d) => { out += d; }); server.stderr.on('data', (d) => { out += d; });
-  for (let i = 0; !out.includes(base) && i < 200; i++) await sleep(25);
-  const page = out.match(new RegExp(base.replace(/[.]/g, '\\.') + '\\S*'))?.[0] || base;
-  token = new URL(page).searchParams.get('token') || '';
+  for (let i = 0; !/_bittle\/login/.test(out) && i < 200; i++) await sleep(25);
+  const page = out.match(/http:\/\/\S+\/_bittle\/login\?code=\S+/)?.[0];
+  if (!page) throw new Error('no login link in:\n' + out);
+  token = readFileSync(join(home, 'f.trak.token'), 'utf8').split('\n')[1];
   browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   const context = await browser.newContext();
   const sophie = await context.newPage();
@@ -97,7 +98,7 @@ try {
   await sleep(500);
   const list = await cmd('session', 'list', '--all');
   for (const n of ['pwned-simple', 'pwned-form']) if (list.includes(n)) { failed = true; console.log(`THROUGH a session named ${n} was started`); }
-  console.log(sophie.url() === page || sophie.url().startsWith(base) ? 'held   Sophie\'s page is still Sophie\'s' : (failed = true, 'THROUGH Sophie\'s page was navigated away'));
+  console.log(sophie.url().startsWith(base) ? 'held   Sophie\'s page is still Sophie\'s' : (failed = true, 'THROUGH Sophie\'s page was navigated away'));
 } catch (err) {
   failed = true; console.log('ERROR ' + (err.message || err).split('\n')[0]);
 } finally {

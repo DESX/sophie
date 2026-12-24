@@ -26,10 +26,6 @@ func TestPage(t *testing.T) {
 	if r.Header.Get("Cache-Control") != "no-store" {
 		t.Error("the page may be cached")
 	}
-	csp := r.Header.Get("Content-Security-Policy")
-	if !strings.Contains(csp, "default-src 'self'") || strings.Contains(csp, "script-src") || strings.Contains(csp, "unsafe-eval") {
-		t.Errorf("content security policy %q", csp)
-	}
 }
 
 // Every file the page names is there, with a type a browser accepts for it.

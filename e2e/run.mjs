@@ -13,7 +13,7 @@
 // check failed.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, mkdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:net';
@@ -39,6 +39,8 @@ const home = mkdtempSync(join(tmpdir(), 'sophie-e2e-'));
 const base = `http://127.0.0.1:${port}/`;
 
 let server;
+let login = ''; // the one-time login link Sophie prints
+const token = () => readFileSync(join(home, 'e2e.trak.token'), 'utf8').split('\n')[1];
 let stopping = false;
 let restarting = false; // network errors are expected while the server is down on purpose
 async function start() {
@@ -51,7 +53,7 @@ async function start() {
   server.stderr.on('data', (d) => { out += d; });
   server.on('exit', (code, signal) => { if (!stopping) console.log(`Sophie ended by itself: code ${code}, signal ${signal}\n${out.slice(-2000)}`); });
   for (let i = 0; i < 100; i++) {
-    if (out.includes(base)) return;
+    if (out.includes(base)) { login = out.match(/http:\/\/\S+\/_bittle\/login\?code=\S+/)?.[0] || ''; return; }
     if (server.exitCode !== null) break;
     await sleep(50);
   }
@@ -67,7 +69,7 @@ async function halt() {
 }
 
 async function cmd(...args) {
-  const r = await fetch(base + 'bittle/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bittle': '1' }, body: JSON.stringify({ args }) });
+  const r = await fetch(base + 'bittle/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bittle': '1', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ args }) });
   const j = await r.json();
   if (j.code !== 0) throw new Error(args.join(' ') + ': ' + j.out);
   return j.out.trim();
@@ -109,7 +111,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
 
   await check('page loads without console errors', async () => {
-    await page.goto(base);
+    await page.goto(login);
+    ok(page.url() === base, 'the login link led to ' + page.url());
     await connected();
     await sleep(300);
     await shot('01-first-run');

@@ -1,5 +1,5 @@
 // Package app is Sophie's shell around the Bittle engine: flags, the listener,
-// the login methods and the request guard.
+// the login methods, with Bittle's guard in front.
 package app
 
 import (
@@ -9,7 +9,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -18,6 +17,7 @@ import (
 	"github.com/desx/bittle"
 	"github.com/desx/bittle/backend"
 	"github.com/desx/bittle/cli"
+	"github.com/desx/bittle/guard"
 	engineweb "github.com/desx/bittle/web"
 
 	"github.com/desx/sophie/internal/login"
@@ -79,31 +79,30 @@ func serve(c Config, out, errOut io.Writer) error {
 	defer e.Close()
 
 	addr := ln.Addr().(*net.TCPAddr)
-	g := &guard{loopback: addr.IP.IsLoopback()}
-	if !g.loopback {
-		if g.token = c.Token; g.token == "" {
-			if g.token, err = newToken(); err != nil {
-				return err
-			}
-		}
+	// Bittle's guard: a token on loopback too, kept across restarts in a
+	// private file next to the data, and a one-time login link to print.
+	tokens := c.Data + ".token"
+	g, err := guard.New(guard.Options{Token: c.Token, Addr: reachable(addr), File: tokens,
+		CSP: "style-src 'self' 'unsafe-inline'; img-src 'self' data:"})
+	if err != nil {
+		return err
+	}
+	_, token, err := guard.ReadTokenFile(tokens)
+	if err != nil {
+		return err
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/bittle/", http.StripPrefix("/bittle", engineweb.Handler(e)))
 	mux.Handle("/", web.Handler())
-	g.next = mux
-
 	base := "http://" + reachable(addr)
-	if err := e.SetAddr(base+"/bittle", g.token); err != nil {
+	if err := e.SetAddr(base+"/bittle", token); err != nil {
 		return err
 	}
-	page := base + "/"
-	if g.token != "" {
-		page += "?token=" + url.QueryEscape(g.token)
-	}
+	page := g.URL()
 
 	// Event streams never end by themselves, so there is no write timeout, and
 	// stopping closes connections instead of waiting for them.
-	srv := &http.Server{Handler: g, ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
+	srv := &http.Server{Handler: g.Wrap(mux), ReadHeaderTimeout: 10 * time.Second, ErrorLog: logger}
 	// Say which signal stops it, so that an unexpected stop names its cause.
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
@@ -114,8 +113,8 @@ func serve(c Config, out, errOut io.Writer) error {
 	}()
 
 	fmt.Fprintf(out, "%s %s\n\n  %s\n\nData: %s\nPress Ctrl+C to stop.\n", Name, Version, page, c.Data)
-	if !g.loopback {
-		fmt.Fprintln(out, "Listening beyond this machine, without encryption. Anyone with this URL can run commands here.")
+	if !addr.IP.IsLoopback() {
+		fmt.Fprintln(out, "Listening beyond this machine, without encryption. Anyone who can read the traffic can run commands here.")
 	}
 	if c.Open {
 		openBrowser(page)
