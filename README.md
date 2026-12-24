@@ -56,7 +56,7 @@ With `-addr` it can listen beyond this machine. Then every request needs the tok
 
 Run on Linux, in a real browser, with the test backend: starting without configuration, sending messages, 1000 turns in a row, live text, watchdog, stop, hiding sessions, going back in time, changing settings while a session runs, approval, and reconnecting after a restart.
 
-Not run: Windows (it only compiles), a real model endpoint, the login methods for one, scripts on other machines or in containers, and audits of finished tasks. There are no automated tests in this repository.
+Not run: Windows (it only compiles), a real model endpoint, the login methods for one, scripts on other machines or in containers, and audits of finished tasks. `go test ./...` checks Sophie's own code in about two seconds: the access guard, the login methods, the flags and the page's files. The browser checks were run by hand and are described in STATUS.
 
 Details and numbers: [docs/STATUS.md](docs/STATUS.md). Why things are as they are: [docs/DECISIONS.md](docs/DECISIONS.md).
 

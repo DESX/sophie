@@ -1,10 +1,14 @@
-# Status, 2026-12-20
+# Status, 2026-12-24
 
 Sophie runs with the built-in test backend, seen in a real browser on Linux. No fault is known to be open. It has not been used with a real model.
 
 It is built with Bittle `3b19d3f` and trak `7cd4a56`, as `go.mod` says. A clean clone builds for Linux with an empty module cache; it also compiles for Windows.
 
-**Pending:** Bittle has a new kernel on its branch `kernel`, not merged into its `main`. Work on using it in Sophie starts after that merge.
+**Pending: the kernel.** Bittle's kernel is merged into its `main`, but the engine Sophie runs on does not use it yet, and the kernel's own names are private. Sophie switches when Bittle's engine runs on the kernel, or exports a host Sophie can mount; see [NEEDS.md](NEEDS.md).
+
+## Tests
+
+`go test ./...` takes about two seconds. It covers the access guard (other sites, foreign host names, the token by address, cookie and bearer), the login methods (with a local token server: both grants, expiry as number or text, refusals, a redirect that must not be followed), the flags, the fallback to a free port, and that every file the page names is served with a type browsers accept. Each test was checked by breaking the code it covers on purpose: 9 breaks, all caught.
 
 ## How it was run
 
@@ -56,7 +60,6 @@ All pass: the new session dialog, tree folders and the folder limit, approval, t
 * A real model endpoint, and Sophie's own login methods (key in a header, user name and password, key pair).
 * Run contexts other than this computer, audits, child sessions, browser notifications.
 * A file with 1000 sessions of 1000 turns.
-* Automated tests: there are none in this repository.
 
 ## Known limits
 
