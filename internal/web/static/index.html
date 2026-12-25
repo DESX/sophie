@@ -7,6 +7,7 @@
 <title>Sophie</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/widgets/bittle.css">
+<link rel="stylesheet" href="/widgets/settings.css">
 <link rel="stylesheet" href="/widgets/chat.css">
 <link rel="stylesheet" href="/widgets/approve.css">
 <link rel="stylesheet" href="/widgets/tunnels.css">
@@ -37,7 +38,7 @@
   <bittle-tunnels id="tunnels"></bittle-tunnels>
 </section>
 <main>
-  <bittle-table id="sessions" src="/api/sessions" label="Sessions" search follow></bittle-table>
+  <bittle-sessions id="sessions" label="Sessions" search></bittle-sessions>
   <section id="session" aria-label="The session">
     <div class="row">
       <bittle-status id="status"></bittle-status>

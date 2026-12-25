@@ -1,5 +1,5 @@
-/* Sophie's layout. The widgets bring their own look from bittle.css, chat.css,
-   approve.css and tunnels.css; the settings editor's rows are laid out here, as Bittle's example does. */
+/* Sophie's layout. The widgets bring their own look from bittle.css, settings.css,
+   chat.css, approve.css and tunnels.css. */
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; color: var(--bittle-fg); background: var(--bittle-bg); font: var(--bittle-font); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 12px; border-bottom: 1px solid var(--bittle-line); }
@@ -20,7 +20,4 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220p
 #compose { border-top: 1px solid var(--bittle-line); }
 #secret { margin: 6px 12px; }
 #tunnels-panel { max-height: 70vh; }
-.panel .b-setting { display: grid; grid-template-columns: 9em 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
-.panel .b-setting > .b-help, .panel .b-setting > .bittle-error, .panel .b-setting > fieldset { grid-column: 1 / -1; }
-.panel .b-setting.b-own > label { font-weight: 600; }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; grid-template-rows: 30% 1fr; } }

@@ -241,6 +241,7 @@ try {
     await until(() => document.querySelector('#settings bittle-settings[scope=defaults]')?.textContent.includes('Approval mode'));
     const c = await (await api('connections/main')).json();
     ok(c.state === 'ready' && c.method === 'none', JSON.stringify(c));
+    ok(await page.$eval('#settings .b-setting', (e) => getComputedStyle(e).display) === 'grid', 'settings.css not applied');
     await shot('03-settings');
     await page.click('button[aria-controls=settings]');
   });
@@ -272,13 +273,26 @@ try {
     await chatHas('hello, my word is marmalade');
   });
 
-  await check('a second session, picked in the table', async () => {
+  await check('a second session, picked in the list', async () => {
     const s = await (await api('settings/start', { method: 'POST', body: JSON.stringify({ name: 'second' }) })).json();
     await api(`sessions/${s.n}/send`, { method: 'POST', body: JSON.stringify({ text: 'hi there' }) });
     await until((name) => [...document.querySelectorAll('#sessions [role=row]')].some((r) => r.textContent.includes(name)), 'second');
     await page.locator('#sessions [role=row]', { hasText: 'second' }).click();
     await page.waitForURL(new RegExp(`#${s.n}$`));
     await chatHas('Finished: 3 steps');
+    await page.goBack();
+    await chatHas('That was all');
+  });
+
+  await check('a session renamed and hidden in the sessions list', async () => {
+    await page.locator('#sessions [role=row]', { hasText: 'second' }).click();
+    await page.fill('#sessions .b-rename input', 'renamed');
+    await page.click('#sessions .b-rename button');
+    await until(() => [...document.querySelectorAll('#sessions [role=row]')].some((r) => r.textContent.includes('renamed')));
+    await page.click('#sessions .b-hide');
+    await until(() => ![...document.querySelectorAll('#sessions [role=row]')].some((r) => r.textContent.includes('renamed')));
+    const list = await cmd('list'), all = await cmd('list', '--all');
+    ok(!/renamed/.test(list.stdout) && /renamed/.test(all.stdout), `list: ${list.stdout} --all: ${all.stdout}`);
     await page.goBack();
     await chatHas('That was all');
   });
