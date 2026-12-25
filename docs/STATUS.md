@@ -2,11 +2,13 @@
 
 ## Deployed
 
-The deployed build is main's, on Bittle `bad09e5`; branch `bittle68` (Bittle `68846c4`, below) is not deployed.
+The deployed build is main's, on Bittle `68846c4`, since 2026-12-25; the record kept from the `bad09e5` build opened as it was.
 
-The current build runs on the owner's machine, loopback only, at **http://127.0.0.1:7717/**, in its own tmux window `sophie-web`. It is not reachable from the network. Its data file holds two sessions: `ten thousand`, 10,000 turns written by `e2e/gen`, and `empty`. Its one connection, `local`, is a local model server with method `none`. To get in: `sophie -data FILE link` prints a one-time login link (FILE is that data file).
+The current build runs on the owner's machine, loopback only, at **http://127.0.0.1:7717/**, in its own tmux window `sophie-web`. It is not reachable from the network. Its data file holds two sessions: `ten thousand`, 10,000 turns written by `e2e/gen`, and `empty`. Its one connection, `local`, is a model server on the build machine reached through a loopback tunnel, with method `none`. To get in: `sophie -data FILE link` prints a one-time login link (FILE is that data file).
 
-Checked after the start, headless Chromium on the same machine (4 threads, load 15): the page came up in 439 ms; the 10,000-turn chat showed its latest rows in 1.8 s on the first open, while the file was still cold, and in 148 and 357 ms after that; history's last 50 items in under 1 ms. No console errors.
+Checked after the move to `68846c4`, through its API: both sessions idle, the connection ready, the last 50 of 15,334 history rows in about 1 ms.
+
+Checked after the first start, headless Chromium on the same machine (4 threads, load 15): the page came up in 439 ms; the 10,000-turn chat showed its latest rows in 1.8 s on the first open, while the file was still cold, and in 148 and 357 ms after that; history's last 50 items in under 1 ms. No console errors.
 
 ## In four parts
 
