@@ -1,6 +1,8 @@
-# Status, 2026-12-24
+# Status, 2026-12-25
 
 ## Deployed
+
+The deployed build is main's, on Bittle `bad09e5`; branch `bittle68` (Bittle `68846c4`, below) is not deployed.
 
 The current build runs on the owner's machine, loopback only, at **http://127.0.0.1:7717/**, in its own tmux window `sophie-web`. It is not reachable from the network. Its data file holds two sessions: `ten thousand`, 10,000 turns written by `e2e/gen`, and `empty`. Its one connection, `local`, is a local model server with method `none`. To get in: `sophie -data FILE link` prints a one-time login link (FILE is that data file).
 
@@ -8,17 +10,41 @@ Checked after the start, headless Chromium on the same machine (4 threads, load 
 
 ## In four parts
 
-**Done.** Sophie is wiring and a page over Bittle's modules: host through settings, shell with secret's askpass, messaging, history, web, connections, settings, approve, tunnel and frame, guard, the widgets, and Bittle's cli as `sophie list|start|send|show|follow|stop|link`. Its own code is 450 Go lines of 600 and 138 page lines of 650 (FOUNDATION 6). Its old login code, composer, session list and dialogs are gone, and with them the note that kept a key's last 4 characters.
+**Done.** Sophie is wiring and a page over Bittle's modules: host through settings, shell with secret's askpass, messaging, history, web, connections, settings, approve, tunnel and frame, guard, the widgets, and Bittle's cli as `sophie list|start|send|show|follow|stop|link`. Its own code is 378 Go lines of 600 and 131 page lines of 650 (FOUNDATION 6). Its old login code, composer, session list and dialogs are gone, and with them the note that kept a key's last 4 characters.
 
-**Actually run.** `go vet` for Linux and Windows, a Windows build, `go test ./...`; `e2e/run.mjs` (18 checks), `e2e/frame.mjs` (a hostile page on another loopback origin, a cross-site login link, guard's and the tunnel's framing rules) and `e2e/ten.mjs` (open 66 to 225 ms, frames 17 ms, jumps 5 to 81 ms, at most 21 rows), against a fake model, in headless Chromium on Linux; the deploy above. Details below.
+**Actually run.** `go vet` for Linux and Windows, a Windows build, `go test ./...`; `e2e/run.mjs` (19 checks), `e2e/frame.mjs` (a hostile page on another loopback origin, a cross-site login link, guard's and the tunnel's framing rules) and `e2e/ten.mjs` (open 66 to 225 ms, frames 17 ms, jumps 5 to 81 ms, at most 21 rows), against a fake model, in headless Chromium on Linux; the deploy above. Details below.
 
 **Only read, not run.** Windows beyond the build; ssh, container and WSL run contexts and secret's questions with a real ssh; a tunnel proxying a real page (Bittle's own tunnel check covers the proxy); logins other than `none` against a real server (Bittle's connections tests cover them).
 
-**Not mature yet.** A real model has not answered through Sophie 0.2: the local server did not answer under load, so whether a model keeps the start-call rule here is untested (Bittle's own runs with qwen3.5:4b did). The jump target misses under load on 4 threads (NEEDS 7). Hiding, renaming and moving sessions have no controls yet (NEEDS 8), and there is no notification when a session goes idle (NEEDS 6). The ssh wiring, the default model and the settings CSS are Sophie's until Bittle has them (NEEDS 1, 4, 5). Old 0.1 data files are refused, not converted.
+**Not mature yet.** A real model has not answered through Sophie 0.2: the local server did not answer under load, so whether a model keeps the start-call rule here is untested (Bittle's own runs with qwen3.5:4b did). The jump target misses under load (NEEDS 2). There is no notification when a session goes idle (NEEDS 1). `ten.mjs` hung once on a loaded machine (below). Old 0.1 data files are refused, not converted.
 
-Sophie 0.2 runs on Bittle's host and modules, Bittle `bad09e5` and trak `d014f89` (2.0.0), as `go.mod` says. It is seen in a real browser on Linux against a fake model; with a real model it has not answered yet (below). It compiles for Windows.
+Sophie 0.2 runs on Bittle's host and modules, Bittle `68846c4` and trak `d014f89` (2.0.0), as `go.mod` says. It is seen in a real browser on Linux against a fake model; with a real model it has not answered yet (below). It compiles for Windows.
 
-## Wired since, 2026-12-24 (Bittle `9bc4d72`, then `bad09e5`)
+## Moved to Bittle `68846c4`, 2026-12-25 (branch `bittle68`)
+
+`go.mod` pins Bittle by its pseudo-version, `v0.0.0-20261225022101-68846c4e59d4` (the `kernel` branch); trak stays `d014f89`. Sophie now uses:
+
+* **`sshwire`:** `sshwire.Wire{Secret, KnownHosts, Logf}` with `.Shell(o, purpose)` for the runner and `.Tunnel(o)` for the tunnels, as bittle serve does. `internal/app/ssh.go` (72 lines) is deleted; what is left is 4 lines in `app.go`.
+* **connections:** `Attach(h)` in place of the deprecated `Load`; `Model` straight as settings' `Model`, so an empty `model` asks connections' default at each request (the first by name that needs no login; a failing one stays the default). Sophie's `first` (15 lines) and its help text for `model` are gone.
+* **tunnel:** its help names `{P}`, the host's prefix; Sophie's rewrite of `bittle tunnel` is gone.
+* **web:** `Options.Remote` for sessions with a remote run context, and web's own open, which refuses links; Sophie's `Options.Open` (6 lines) is gone.
+* **shell:** an empty `Folder` is the session's own `.bittle/sN`; Sophie no longer names it.
+* **approve:** `Options.Bash` checks an edit with the session's bash (`shell.LocalBash`), none for a remote run context, as serve's `checkBash`. Like serve, the gate waits for the settings, which the host may ask for while it opens (NEEDS 4).
+* **settings.css:** the settings widgets' look; Sophie's 3 lines of CSS are gone.
+* **`<bittle-sessions>`:** the sessions list with Rename, Move, Hide and Stop, which follows the event stream itself; Sophie's own subscribe-and-refresh of the table is gone (old NEEDS 8).
+
+Not needed by Sophie: `Module.PromptFor`, `TakesDone` (messaging uses it), `Host.Append` and `AppendThen` (connections and settings use them).
+
+**Lines** (FOUNDATION 6, `wc -l`, without tests and e2e tools): Go 378 of 600 (`app.go` 251, `config.go` 79, `web.go` 32, `main.go` 16), was 450; JavaScript, CSS and HTML 131 of 650 (`index.html` 56, `app.js` 52, `style.css` 23), was 138.
+
+**Run then**, on the 32-thread machine, very busy (load 34 to 48), Go 1.22, Node 20, headless Chromium, with a temporary HOME:
+
+* `go vet` for Linux and Windows, a Windows build, `go test -count=1 -race ./...`: pass.
+* `e2e/run.mjs`, 19 checks, all pass. New: a session renamed and hidden in `<bittle-sessions>`, and `sophie list` leaves it out while `list --all` shows it; settings.css lays the settings out (`.b-setting` is a grid); in approval mode an edit with a syntax error gets 422 from approve, checked by the session's bash. Changed: after a decision the approve widget stays, with "Past decisions (1)" folded, as Bittle's widget now does. A message answered 83 to 129 ms after Enter.
+* `e2e/frame.mjs`: passes, unchanged.
+* `e2e/ten.mjs`, ten runs: nine finished, seven passed; open 169 to 498 ms; frames median 17, 99% within 17 ms, worst 50 ms; jumps by the scrollbar 5 to 135 ms (two runs missed the 100 ms target at load 35 to 40, NEEDS 2), by the turn box 6 to 71 ms; at most 17 rows. Main's build (Bittle `bad09e5`), run beside it at the same load, passed three of three with jumps up to 99 ms. One run hung for more than 12 minutes and was stopped; a copy of another Sophie branch on the same machine hung the same way for over 2 hours. `ten.mjs` now gives up a wait for the chat's rows after 15 s and names the step, so a hang shows where; six runs after that change all passed, so where it hung is not known yet.
+
+## Wired since, 2026-12-24 (Bittle `9bc4d72`, then `bad09e5`; NEEDS numbers as they were then)
 
 * **secret:** the ssh of a run context's hops and of a tunnel asks the person for passwords and host keys in secret's widget, at the top of the page; ssh runs Sophie's own binary as its askpass (`secret.Main`, first in `main`); each token is bound to its ssh (`Bind`); host keys are in `known_hosts` next to the data file. `internal/app/ssh.go` is bittle serve's `runner`, `tunnels` and `bind` in the same shape (NEEDS 1). As in serve, web's output endpoint refuses a session with a remote run context.
 * **tunnel and frame:** the agent's `sophie tunnel open|list|check|close`, the person's tunnels widget in a panel shown at start, a tunnel's page in a `bittle-frame`; guard's `Frames` are the tunnels' origins, the tunnels' `Ancestors` the page's own. tunnel's help said `bittle tunnel`; Sophie rewrites it to `sophie tunnel` (NEEDS 2).
@@ -79,7 +105,7 @@ Go tests and the browser checks ran on a quiet 32-thread Linux machine (Go 1.22,
 * Windows: it builds, nothing more.
 * A real model that answered; real models on longer work.
 * SSH, container and WSL run contexts (`run_context`), and secret's questions with a real ssh: wired, not run.
-* A tunnel that proxies a real page at a far end (NEEDS 9).
+* A tunnel that proxies a real page at a far end (NEEDS 3).
 * Logins other than `none` against a real server (connections' own tests cover them).
 * A file with many long sessions.
 

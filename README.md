@@ -33,7 +33,7 @@ You need a model behind an OpenAI-style chat-completions endpoint, such as a loc
 3. Press **New session**, give it a name and press **Start**.
 4. Type a task, such as `make a file notes.txt with the numbers 1 to 5`, and press Enter.
 
-Sessions use the first connection by name, unless the setting `model` names another. Press Ctrl+C in the terminal to stop; sessions are kept and there again at the next start.
+Sessions use the first connection by name that needs no login, unless the setting `model` names another. Press Ctrl+C in the terminal to stop; sessions are kept and there again at the next start.
 
 * `./sophie -help` lists the flags, `-addr` and `-data`, and the commands below. Everything else is set in the page.
 * All sessions, settings and connections are in one file, `sophie/sophie.trak` in your configuration folder (`~/.config` on Linux, `%AppData%` on Windows). `-data FILE` picks another. Prompts, replies and output are in it as plain text; a key or a password never is.
@@ -93,7 +93,7 @@ Run on Linux, in a real browser, against a fake model that the check script serv
 
 ```
 go build .
-node e2e/run.mjs ./sophie     # the page against a fake model: 18 checks
+node e2e/run.mjs ./sophie     # the page against a fake model: 19 checks
 node e2e/frame.mjs ./sophie   # a hostile page on another origin can't use Sophie's API; a tunnel's frame
 node e2e/ten.mjs ./sophie     # a chat of 10,000 turns against FOUNDATION's numbers
 ```
