@@ -18,4 +18,4 @@ What Sophie is, stated so that later work can be checked against it. A change th
 
 5. **Credentials pass through, never stay.** A credential typed into Sophie goes through Bittle's credential module. The model never sees it and Sophie never records it.
 
-6. **Small.** Sophie's own code has a budget: 600 lines of Go and 650 of JavaScript, CSS and HTML, tests and the e2e tools not counted (now 317 of Go and 126 of JavaScript, CSS and HTML, on Bittle `4455c0d`). Growing past it means something should move down into Bittle.
+6. **Small.** Sophie's own code has a budget: 600 lines of Go and 650 of JavaScript, CSS and HTML, tests and the e2e tools not counted (now 450 of Go and 138 of JavaScript, CSS and HTML, on Bittle `bad09e5`). Growing past it means something should move down into Bittle.

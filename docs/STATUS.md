@@ -1,6 +1,23 @@
 # Status, 2026-12-24
 
-Sophie 0.2 runs on Bittle's host and modules, Bittle `4455c0d` and trak `341c3cd`, as `go.mod` says. It is seen in a real browser on Linux against a fake model; with a real model it has not answered yet (below). It compiles for Windows.
+Sophie 0.2 runs on Bittle's host and modules, Bittle `bad09e5` and trak `d014f89` (2.0.0), as `go.mod` says. It is seen in a real browser on Linux against a fake model; with a real model it has not answered yet (below). It compiles for Windows.
+
+## Wired since, 2026-12-24 (Bittle `9bc4d72`, then `bad09e5`)
+
+* **secret:** the ssh of a run context's hops and of a tunnel asks the person for passwords and host keys in secret's widget, at the top of the page; ssh runs Sophie's own binary as its askpass (`secret.Main`, first in `main`); each token is bound to its ssh (`Bind`); host keys are in `known_hosts` next to the data file. `internal/app/ssh.go` is bittle serve's `runner`, `tunnels` and `bind` in the same shape (NEEDS 1). As in serve, web's output endpoint refuses a session with a remote run context.
+* **tunnel and frame:** the agent's `sophie tunnel open|list|check|close`, the person's tunnels widget in a panel shown at start, a tunnel's page in a `bittle-frame`; guard's `Frames` are the tunnels' origins, the tunnels' `Ancestors` the page's own. tunnel's help said `bittle tunnel`; Sophie rewrites it to `sophie tunnel` (NEEDS 2).
+* **cli:** `sophie [-data FILE] list|start|send|show|follow|stop|link`, Bittle's cli against the running Sophie through the token file next to the data file.
+* **No `-token` flag**; `-addr` and `-data` stay.
+* Kept, as Bittle does not cover them yet: the model when none is named (`first`) and the settings editor's 3 lines of CSS (NEEDS 4 and 5).
+
+**Lines** (FOUNDATION 6, `wc -l`, without tests and e2e tools): Go 450 of 600 (`app.go` 251, `config.go` 79, `ssh.go` 72, `web.go` 32, `main.go` 16); JavaScript, CSS and HTML 138 of 650 (`index.html` 55, `app.js` 57, `style.css` 26).
+
+**Run then**, on the 32-thread machine, busy (load 14 to 23), Go 1.22, Node 20, headless Chromium:
+
+* `go vet` for Linux and Windows and a Windows build; `go test ./...`: also `-token` refused, a command parsed after `-data`, and `sophie list` with no server answered with exit code 1.
+* `e2e/run.mjs`, 18 checks, all pass. New: the tunnels widget is shown with its open form; the system prompt names `sophie tunnel open` and not `bittle tunnel`; `sophie list` and `sophie show N --kind user --grep` work with the bearer from the token file (nothing found exits 1); `sophie link` prints a link that logs a fresh browser in. The approval check now reads the record instead of counting chat rows, which are virtualised and fewer with the tunnels panel open. A message answered 64 ms after Enter.
+* `e2e/frame.mjs`: passes. New: with a tunnel the person opens (to a far end that does not exist, so its ssh fails and nothing is proxied), guard's `frame-src` is `'none'`, then exactly the tunnel's origin, then `'none'` after its close; the tunnel's own answers carry `frame-ancestors 'self'` and Sophie's two origins only; Sophie's page frames the tunnel's origin.
+* `e2e/ten.mjs`, three runs, all pass: open 114 to 225 ms; frames median 17, 99% within 17, worst 17 ms; jumps by the scrollbar 9 to 79 ms, by the turn box 5 to 27 ms; at most 17 rows. On 4 threads at a load of 4, one run missed the jump target (102 to 118 ms, three of eight; NEEDS 7).
 
 ## What moved, 2026-12-24
 
@@ -9,7 +26,7 @@ The old engine (`bittle.Open`, `legacy/web`, `backend.HTTPKind`, `cli`) is no lo
 | Bittle | For |
 |---|---|
 | `host`, through `settings.Open` | the sessions, in one trak file |
-| `shell`, through `settings.Shell` | running the programs, in `.bittle/sN` of the working folder |
+| `shell`, through `settings.Shell` (since, serve's runner with `secret`) | running the programs, in `.bittle/sN` of the working folder |
 | `messaging` | the start call that carries each message (FOUNDATION 3) |
 | `history` | `sophie history` for the agent, and the chat's pages (FOUNDATION 4) |
 | `web` | sessions, send, stop, the event stream, output |
@@ -19,7 +36,7 @@ The old engine (`bittle.Open`, `legacy/web`, `backend.HTTPKind`, `cli`) is no lo
 | `guard` | the token on loopback too, the one-time login link, the token file next to the data file, the CSP |
 | `widgets` | the sessions table, status, chat, compose, approval, connections and settings |
 
-**Deleted from Sophie:** `internal/login` (162 lines: its methods are `connections`' now, and its note that kept a key's last 4 characters went with it), `open.go`, and of the page `composer.js`, `sessions.js`, `page.js`, `dialogs.js` and `layout.js` (about 480 lines), with most of `index.html` and `style.css`. The flags `-time-scale` and `-open` are gone, and so are the command-line commands (`sophie session list`): Bittle's `cli` is still the old engine's (NEEDS 4).
+**Deleted from Sophie:** `internal/login` (162 lines: its methods are `connections`' now, and its note that kept a key's last 4 characters went with it), `open.go`, and of the page `composer.js`, `sessions.js`, `page.js`, `dialogs.js` and `layout.js` (about 480 lines), with most of `index.html` and `style.css`. The flags `-time-scale` and `-open` are gone, and so were the command-line commands (`sophie session list`) until Bittle's new `cli` (above).
 
 **Lines** (FOUNDATION 6, without tests and e2e tools): Go 317 of 600 (`app.go` 200, `config.go` 72, `web.go` 32, `main.go` 13); JavaScript, CSS and HTML 126 of 650 (`index.html` 48, `app.js` 54, `style.css` 24). Before: about 570 and 600.
 
@@ -45,7 +62,8 @@ Go tests and the browser checks ran on a quiet 32-thread Linux machine (Go 1.22,
 
 * Windows: it builds, nothing more.
 * A real model that answered; real models on longer work.
-* SSH, container and WSL run contexts (`run_context`); SSH with a password needs `secret`, which is not wired (NEEDS 1).
+* SSH, container and WSL run contexts (`run_context`), and secret's questions with a real ssh: wired, not run.
+* A tunnel that proxies a real page at a far end (NEEDS 9).
 * Logins other than `none` against a real server (connections' own tests cover them).
 * A file with many long sessions.
 
