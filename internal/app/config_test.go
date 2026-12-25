@@ -23,7 +23,7 @@ func TestParseConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Addr != defaultAddr || c.AddrSet || c.Token != "" {
+	if c.Addr != defaultAddr || c.AddrSet || c.Command != nil {
 		t.Errorf("defaults: %+v", c)
 	}
 	if want := filepath.Join(dir, "config", "sophie", "sophie.trak"); c.Data != want {
@@ -35,6 +35,13 @@ func TestParseConfig(t *testing.T) {
 	}
 	if _, err := parseConfig([]string{"session", "list"}, &bytes.Buffer{}); err == nil {
 		t.Error("a word after the flags was accepted")
+	}
+	if _, err := parseConfig([]string{"-token", "abcdefghijklmnopqrstuvwxyz"}, &bytes.Buffer{}); err == nil {
+		t.Error("-token was accepted")
+	}
+	c, err = parseConfig([]string{"-data", "x.trak", "show", "3", "--kind", "user"}, &bytes.Buffer{})
+	if err != nil || strings.Join(c.Command, " ") != "show 3 --kind user" || !strings.HasSuffix(c.Data, "x.trak") {
+		t.Errorf("a command: %+v, %v", c, err)
 	}
 	var out bytes.Buffer
 	if _, err := parseConfig([]string{"-version"}, &out); !errors.Is(err, errDone) || !strings.HasPrefix(out.String(), Name+" "+Version) {
@@ -59,7 +66,7 @@ func TestOwnFormat(t *testing.T) {
 	if err := ownFormat(old); err == nil || !strings.Contains(err.Error(), "start fresh") {
 		t.Errorf("an old file: %v", err)
 	}
-	if _, err := Open(old, nil); err == nil {
+	if _, err := Open(old, nil, nil); err == nil {
 		t.Error("Open took an old file")
 	}
 	os.WriteFile(filepath.Join(dir, "junk"), []byte("not trak"), 0o600)
@@ -71,7 +78,7 @@ func TestOwnFormat(t *testing.T) {
 		t.Error("a new or empty file was refused")
 	}
 	mine := filepath.Join(dir, "new.trak")
-	s, err := Open(mine, nil)
+	s, err := Open(mine, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +93,7 @@ func TestOwnFormat(t *testing.T) {
 	}
 	s.Close()
 	// Opened again: the file is the host's, and what was set is there.
-	if s, err = Open(mine, nil); err != nil {
+	if s, err = Open(mine, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
@@ -98,9 +105,14 @@ func TestOwnFormat(t *testing.T) {
 func TestMainRefuses(t *testing.T) {
 	for _, args := range [][]string{{"serve"}, {"-nonsense"}} {
 		var out, errOut bytes.Buffer
-		if code := Main(append([]string{"-data", filepath.Join(t.TempDir(), "x.trak")}, args...), &out, &errOut); code != 2 {
+		if code := Main(append([]string{"-data", filepath.Join(t.TempDir(), "x.trak")}, args...), nil, &out, &errOut); code != 2 {
 			t.Errorf("%v: exit code %d, want 2 (%s)", args, code, errOut.String())
 		}
+	}
+	// A command with no Sophie running: Bittle's cli says so, with exit code 1.
+	var out, errOut bytes.Buffer
+	if code := Main([]string{"-data", filepath.Join(t.TempDir(), "x.trak"), "list"}, nil, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Errorf("list with no server: exit code %d, %q", code, errOut.String())
 	}
 }
 

@@ -12,16 +12,22 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/desx/bittle/approve"
+	"github.com/desx/bittle/cli"
 	"github.com/desx/bittle/connections"
+	"github.com/desx/bittle/frame"
 	"github.com/desx/bittle/guard"
 	"github.com/desx/bittle/history"
 	"github.com/desx/bittle/host"
 	"github.com/desx/bittle/messaging"
+	"github.com/desx/bittle/secret"
 	"github.com/desx/bittle/settings"
+	"github.com/desx/bittle/tunnel"
 	"github.com/desx/bittle/web"
 	"github.com/desx/bittle/widgets"
 	trak "github.com/desx/trak/go"
@@ -29,8 +35,9 @@ import (
 	page "github.com/desx/sophie/internal/web"
 )
 
-// Main runs Sophie and returns the exit code.
-func Main(args []string, out, errOut io.Writer) int {
+// Main runs Sophie, or one of Bittle's cli commands against a running
+// Sophie, and returns the exit code.
+func Main(args []string, in io.Reader, out, errOut io.Writer) int {
 	c, err := parseConfig(args, out)
 	if errors.Is(err, errDone) {
 		return 0
@@ -38,6 +45,11 @@ func Main(args []string, out, errOut io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(errOut, "sophie:", err)
 		return 2
+	}
+	if len(c.Command) > 0 {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return cli.Run(ctx, cli.Options{File: c.Data + ".token", Name: Prefix}, c.Command, in, out, errOut)
 	}
 	if err := serve(c, out, errOut); err != nil {
 		fmt.Fprintln(errOut, "sophie:", err)
@@ -52,24 +64,46 @@ type Sophie struct {
 	Conns    *connections.Connections
 	Settings *settings.Settings
 	Web      *web.Web
+	Secret   *secret.Server
+	Tunnels  *tunnel.Tunnels
 	Handler  http.Handler
 }
 
-// Open opens the data file with the modules Sophie picks.
-func Open(data string, logf func(string, ...any)) (*Sophie, error) {
+// Open opens the data file with the modules Sophie picks. origins are the
+// page's own, as the browser reaches it: only they may frame a tunnel.
+func Open(data string, origins []string, logf func(string, ...any)) (s *Sophie, err error) {
 	if err := ownFormat(data); err != nil {
 		return nil, err
 	}
-	s := &Sophie{Conns: connections.New(connections.Options{})}
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+	s = &Sophie{Conns: connections.New(connections.Options{})}
+	if s.Secret, err = secret.New(secret.Options{Logf: logf}); err != nil {
+		return nil, err
+	}
+	known := filepath.Join(filepath.Dir(data), "known_hosts")
+	if s.Tunnels, err = tunnels(s.Secret, known, origins, logf); err != nil {
+		s.Secret.Close()
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			s.Tunnels.CloseAll()
+			s.Secret.Close()
+		}
+	}()
+	// The tunnel module's help says "bittle tunnel"; the agent's command is Sophie's.
+	tunnels := tunnel.Module(s.Tunnels)
+	tunnels.Prompt = strings.ReplaceAll(tunnels.Prompt, "`bittle ", "`"+Prefix+" ")
 	approval := approve.New(approve.Options{On: func(ss *host.Session) bool { return s.Settings.Values(ss.Number()).Bool("approve") }})
 	defs := append(settings.BuiltIn(), settings.Setting{Name: "approve", Label: "Approval mode", Kind: settings.Bool,
 		Default: "false", Help: "Each program waits until you approve, edit or reject it"})
 	defs[0].Help = "The model connection that answers; empty: the first one by name"
-	var err error
-	s.Settings, s.Host, err = settings.Open(settings.Options{Settings: defs, Model: s.model}, host.Options{
+	s.Settings, s.Host, err = settings.Open(settings.Options{Settings: defs, Model: s.model, Runner: runner(s.Secret, known, logf)}, host.Options{
 		File:   data,
 		Prefix: Prefix,
-		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(), approval.Module(),
+		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(), approval.Module(), tunnels,
 			history.Module(history.Options{File: func() *trak.File { return s.Host.File().File }})},
 		Gate: approval.Gate,
 		Logf: logf,
@@ -81,7 +115,13 @@ func Open(data string, logf func(string, ...any)) (*Sophie, error) {
 		s.Host.Close()
 		return nil, err
 	}
-	s.Web = web.New(s.Host, web.Options{})
+	// An output file of a remote run context is at the far end, not here.
+	s.Web = web.New(s.Host, web.Options{Open: func(ss *host.Session, file string) (*os.File, error) {
+		if len(s.Settings.Values(ss.Number()).Hops("run_context")) > 0 {
+			return nil, errors.New("this session's output is at the far end of its run context")
+		}
+		return os.Open(file)
+	}})
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", s.Web))
 	mux.Handle("/api/history", history.Handler(s.Host.File().File))
@@ -89,16 +129,22 @@ func Open(data string, logf func(string, ...any)) (*Sophie, error) {
 	mux.Handle("/api/connections/", http.StripPrefix("/api", s.Conns.Handler()))
 	mux.Handle("/api/settings/", http.StripPrefix("/api/settings", s.Settings.Handler()))
 	mux.Handle("/api/approve/", http.StripPrefix("/api/approve/", approval.Handler(s.Host)))
-	mux.Handle("/widgets/", http.StripPrefix("/widgets", widgets.Handler(web.Widgets, connections.Widgets, settings.Widgets, approve.Widgets)))
+	mux.Handle("/api/secret/", http.StripPrefix("/api/secret", s.Secret.Handler()))
+	mux.Handle("/api/tunnel/", http.StripPrefix("/api/tunnel", s.Tunnels.Handler()))
+	mux.Handle("/widgets/", http.StripPrefix("/widgets", widgets.Handler(web.Widgets, connections.Widgets, settings.Widgets,
+		approve.Widgets, frame.Widgets, tunnel.Widgets)))
 	mux.Handle("/", page.Handler())
 	s.Handler = mux
 	return s, nil
 }
 
-// Close ends the event streams, then the host.
+// Close ends the event streams, the host, the tunnels and secret's socket.
 func (s *Sophie) Close() error {
 	s.Web.Close()
-	return s.Host.Close()
+	err := s.Host.Close()
+	s.Tunnels.CloseAll()
+	s.Secret.Close()
+	return err
 }
 
 // model is the model setting's connection; with none named, the first one
@@ -148,16 +194,20 @@ func serve(c Config, out, errOut io.Writer) error {
 		return err
 	}
 	defer ln.Close()
-	s, err := Open(c.Data, logger.Printf)
+	addr := ln.Addr().(*net.TCPAddr)
+	origins := []string{"http://" + reachable(addr)}
+	if addr.IP.IsLoopback() || addr.IP.IsUnspecified() { // guard takes every loopback name with the port
+		origins = append(origins, fmt.Sprintf("http://localhost:%d", addr.Port))
+	}
+	s, err := Open(c.Data, origins, logger.Printf)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
 
-	addr := ln.Addr().(*net.TCPAddr)
 	// A token on loopback too, kept in a private file next to the data, and
-	// a one-time login link to print.
-	g, err := guard.New(guard.Options{Token: c.Token, Addr: reachable(addr), File: c.Data + ".token"})
+	// a one-time login link to print; the tunnels' pages may be framed.
+	g, err := guard.New(guard.Options{Addr: reachable(addr), File: c.Data + ".token", Frames: s.Tunnels.Origins})
 	if err != nil {
 		return err
 	}
@@ -172,7 +222,8 @@ func serve(c Config, out, errOut io.Writer) error {
 		srv.Close()
 	}()
 
-	fmt.Fprintf(out, "%s %s\n\n  %s\n\nData: %s\nPress Ctrl+C to stop.\n", Name, Version, g.URL(), c.Data)
+	fmt.Fprintf(out, "%s %s: open this link in a browser; it works once (sophie link makes another)\n\n  %s\n\nData: %s\nPress Ctrl+C to stop.\n",
+		Name, Version, g.URL(), c.Data)
 	if !addr.IP.IsLoopback() {
 		fmt.Fprintln(out, "Listening beyond this machine, without encryption. Anyone who can read the traffic can run commands here.")
 	}

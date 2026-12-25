@@ -5,9 +5,12 @@ package main
 import (
 	"os"
 
+	"github.com/desx/bittle/secret"
+
 	"github.com/desx/sophie/internal/app"
 )
 
 func main() {
-	os.Exit(app.Main(os.Args[1:], os.Stdout, os.Stderr))
+	secret.Main() // first: when ssh runs Sophie as its askpass, that is all it does
+	os.Exit(app.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
