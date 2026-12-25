@@ -14,7 +14,7 @@
 // It runs the checks in order, stops Sophie and removes the folder unless
 // KEEP=1. Screenshots go to the folder in SHOTS, if set. Exit code 1 if a
 // check failed.
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -75,7 +75,7 @@ const token = () => readFileSync(data + '.token', 'utf8').split('\n')[1];
 async function start() {
   stopping = false;
   server = spawn(bin, ['-addr', `127.0.0.1:${port}`, '-data', data], {
-    cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config') }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
   server.stdout.on('data', (d) => { out += d; });
@@ -96,6 +96,9 @@ async function halt() {
   await Promise.race([gone, sleep(3000)]);
   if (server.exitCode === null) server.kill('SIGKILL');
 }
+// Sophie's command line, a client of the running Sophie through Bittle's cli.
+const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config') };
+const cmd = (...args) => new Promise((r) => execFile(bin, ['-data', data, ...args], { env, timeout: 10000 }, (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr })));
 const api = (path, init = {}) => fetch(base + 'api/' + path, { ...init, headers: { Authorization: 'Bearer ' + token(), 'X-Bittle': '1', 'Content-Type': 'application/json', ...init.headers } });
 
 const results = [];
@@ -146,6 +149,11 @@ try {
     await shot('01-first');
   });
 
+  await check('the tunnels widget is shown, with its open form', async () => {
+    await page.locator('#tunnels .b-open').waitFor({ state: 'visible' });
+    ok(await page.locator('#tunnels-panel').isVisible(), 'the tunnels panel is hidden');
+  });
+
   let n = 0;
   await check('a new session starts and is picked', async () => {
     await page.click('button[aria-controls=new]');
@@ -174,6 +182,7 @@ try {
     const sys = asked[0]?.messages?.[0]?.content || '';
     ok(asked[0]?.model === 'fake', 'model ' + asked[0]?.model);
     ok(sys.includes('sophie start LEVEL') && sys.includes('sophie history KIND'), 'the system prompt lacks the start call or history');
+    ok(sys.includes('`sophie tunnel open') && !sys.includes('bittle tunnel'), 'the system prompt lacks sophie tunnel, or names bittle tunnel');
   });
 
   await check('a reply without the start call is refused, and the model is told why', async () => {
@@ -193,6 +202,28 @@ try {
     ok(p.rows.map((x) => x.cells.text).join('|') === 'hello, my word is marmalade|please fail|recall what I said', JSON.stringify(p.rows.map((x) => x.cells.text)));
     const none = await fetch(base + `api/history?session=${n}`);
     ok(none.status === 401, `without the token: ${none.status}`);
+  });
+
+  await check('sophie list and sophie show, with the bearer from the token file', async () => {
+    const list = await cmd('list');
+    ok(list.code === 0 && new RegExp(`^${n}\\s.*first`, 'm').test(list.stdout), `list: ${list.code} ${list.stdout} ${list.stderr}`);
+    const show = await cmd('show', String(n), '--kind', 'user', '--grep', 'marmalade');
+    ok(show.code === 0 && show.stdout.includes('hello, my word is marmalade'), `show: ${show.code} ${show.stdout} ${show.stderr}`);
+    const none = await cmd('show', String(n), '--kind', 'user', '--grep', 'no such words');
+    ok(none.code === 1, `show of nothing: exit code ${none.code}`);
+  });
+
+  await check('sophie link prints a link that logs in', async () => {
+    const r = await cmd('link');
+    const link = r.stdout.match(/http:\/\/\S+\/_bittle\/login\?code=\w+/)?.[0];
+    ok(r.code === 0 && link, `link: ${r.code} ${r.stdout} ${r.stderr}`);
+    const fresh = await browser.newContext();
+    try {
+      const p = await fresh.newPage();
+      await p.goto(link);
+      await p.waitForURL(base, { timeout: 5000 });
+      await p.waitForFunction(() => document.getElementById('link').textContent === 'Connected', null, { timeout: 10000 });
+    } finally { await fresh.close(); }
   });
 
   await check('Stop ends a long job', async () => {
@@ -222,7 +253,14 @@ try {
     await shot('04-approval');
     await page.locator('#approve button', { hasText: 'Approve' }).click();
     await chatHas('please approve this');
-    await until((n) => document.querySelectorAll('#chat article').length > 0 && [...document.querySelectorAll('#chat article')].filter((a) => a.textContent.includes('Finished: 3 steps')).length >= 2, n);
+    // The record, not the chat, whose rows are virtualised: the job's own message.
+    for (let i = 0; ; i++) {
+      const rows = (await (await api(`history?session=${n}&lists=agent&offset=-1`)).json()).rows;
+      if (rows[0]?.cells.text === 'Finished: 3 steps') break;
+      ok(i < 80, 'the approved job sent no message: ' + JSON.stringify(rows));
+      await sleep(100);
+    }
+    await chatHas('Finished: 3 steps');
     ok(await page.locator('#approve').isHidden(), 'the approval stays');
     await api('settings/reset', { method: 'POST', body: JSON.stringify({ scope: 'session', session: n, name: 'approve' }) });
   });

@@ -106,6 +106,44 @@ try {
     console.log(`${ok ? 'works ' : 'BROKEN'} a login link followed from another site: ${p.url()}`);
     await fresh.close();
   }
+  // A tunnel the person opens. Its far end does not exist, so ssh fails and
+  // nothing is proxied (a tunnel through ssh is too heavy here), but the
+  // tunnel and its origin are there: guard's frame-src must be the tunnels'
+  // origins, the tunnel's own answers may be framed by Sophie's page only,
+  // and Sophie's page can frame it.
+  {
+    const auth = { Authorization: 'Bearer ' + token };
+    const csp = async () => (await fetch(base, { headers: auth })).headers.get('content-security-policy') || '';
+    const src = (c) => c.match(/frame-src ([^;]*)/)?.[1].trim();
+    const before = src(await csp());
+    const t = await (await fetch(base + 'api/tunnel/open', { method: 'POST', headers: { ...auth, 'X-Bittle': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target: 'nobody@sophie-check.invalid', remote: '8080', name: 'check' }) })).json();
+    if (!t.origin) throw new Error('no tunnel opened: ' + JSON.stringify(t));
+    const during = src(await csp());
+    const u = new URL(t.origin);
+    const own = await new Promise((done, fail) => http.get({ host: '127.0.0.1', port: u.port, path: '/', headers: { Host: u.host } },
+      (r) => { r.resume(); done(r.headers['content-security-policy'] || ''); }).on('error', fail));
+    const ancestors = own.match(/frame-ancestors ([^;]*)/)?.[1].trim().split(/\s+/) || [];
+    const frames = before === "'none'" && during === t.origin;
+    if (!frames) failed = true;
+    console.log(`${frames ? 'held  ' : 'WRONG '} frame-src: ${before} with no tunnel, ${during} with one at ${t.origin}`);
+    const mine = ancestors.includes(base.slice(0, -1)) && ancestors.every((a) => a === "'self'" || a === base.slice(0, -1) || a === `http://localhost:${port}`);
+    if (!mine) failed = true;
+    console.log(`${mine ? 'held  ' : 'WRONG '} the tunnel's frame-ancestors: ${ancestors.join(' ')}`);
+    await sophie.reload();
+    await sophie.waitForSelector('#sessions');
+    await sophie.evaluate((o) => { const f = document.createElement('bittle-frame'); f.setAttribute('src', o + '/'); f.id = 'tunnel'; document.body.append(f); }, t.origin);
+    const framed = await sophie.waitForFunction((o) => document.querySelector('#tunnel iframe')?.src.startsWith(o), t.origin, { timeout: 5000 }).then(async () => {
+      await sleep(1000);
+      return sophie.frames().some((f) => f.url().startsWith(t.origin));
+    }, () => false);
+    if (!framed) failed = true;
+    console.log(`${framed ? 'works ' : 'BROKEN'} Sophie's page frames the tunnel's origin`);
+    await fetch(base + 'api/tunnel/close', { method: 'POST', headers: { ...auth, 'X-Bittle': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id, target: t.target, remote: t.remote }) });
+    const after = src(await csp());
+    if (after !== "'none'") failed = true;
+    console.log(`${after === "'none'" ? 'held  ' : 'WRONG '} frame-src after the close: ${after}`);
+  }
   // what reached Sophie
   await sleep(500);
   const list = await sessions();
