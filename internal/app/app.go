@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -27,6 +26,8 @@ import (
 	"github.com/desx/bittle/messaging"
 	"github.com/desx/bittle/secret"
 	"github.com/desx/bittle/settings"
+	"github.com/desx/bittle/shell"
+	"github.com/desx/bittle/sshwire"
 	"github.com/desx/bittle/tunnel"
 	"github.com/desx/bittle/web"
 	"github.com/desx/bittle/widgets"
@@ -82,8 +83,10 @@ func Open(data string, origins []string, logf func(string, ...any)) (s *Sophie, 
 	if s.Secret, err = secret.New(secret.Options{Logf: logf}); err != nil {
 		return nil, err
 	}
-	known := filepath.Join(filepath.Dir(data), "known_hosts")
-	if s.Tunnels, err = tunnels(s.Secret, known, origins, logf); err != nil {
+	// Every ssh, of a run context or of a tunnel, asks the person through
+	// secret's widget, with host keys in Sophie's own known-hosts file.
+	ssh := sshwire.Wire{Secret: s.Secret, KnownHosts: filepath.Join(filepath.Dir(data), "known_hosts"), Logf: logf}
+	if s.Tunnels, err = tunnel.New(ssh.Tunnel(tunnel.Options{Logf: logf, Ancestors: origins})); err != nil {
 		s.Secret.Close()
 		return nil, err
 	}
@@ -93,35 +96,42 @@ func Open(data string, origins []string, logf func(string, ...any)) (s *Sophie, 
 			s.Secret.Close()
 		}
 	}()
-	// The tunnel module's help says "bittle tunnel"; the agent's command is Sophie's.
-	tunnels := tunnel.Module(s.Tunnels)
-	tunnels.Prompt = strings.ReplaceAll(tunnels.Prompt, "`bittle ", "`"+Prefix+" ")
-	approval := approve.New(approve.Options{On: func(ss *host.Session) bool { return s.Settings.Values(ss.Number()).Bool("approve") }})
+	runner := func(c settings.RunContext) func(host.RunnerConfig) (host.Runner, error) {
+		return shell.Runner(ssh.Shell(shell.Options{Hops: c.Hops, Workdir: c.Workdir, Programs: c.Programs},
+			fmt.Sprintf("run context of session %d", c.Session)))
+	}
+	// The gate may be asked while the host opens, before s.Settings is known;
+	// nil if it failed to open.
+	opened := make(chan struct{})
+	values := func(ss *host.Session) settings.Values {
+		if <-opened; s.Settings == nil {
+			return nil
+		}
+		return s.Settings.Values(ss.Number())
+	}
+	approval := approve.New(approve.Options{On: func(ss *host.Session) bool { return values(ss).Bool("approve") },
+		Bash: func(ss *host.Session) string { return checkBash(values(ss)) }})
 	defs := append(settings.BuiltIn(), settings.Setting{Name: "approve", Label: "Approval mode", Kind: settings.Bool,
 		Default: "false", Help: "Each program waits until you approve, edit or reject it"})
-	defs[0].Help = "The model connection that answers; empty: the first one by name"
-	s.Settings, s.Host, err = settings.Open(settings.Options{Settings: defs, Model: s.model, Runner: runner(s.Secret, known, logf)}, host.Options{
+	s.Settings, s.Host, err = settings.Open(settings.Options{Settings: defs, Model: s.Conns.Model, Runner: runner}, host.Options{
 		File:   data,
 		Prefix: Prefix,
-		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(), approval.Module(), tunnels,
+		Modules: []host.Module{web.Module(), messaging.Module(), s.Conns.Module(), approval.Module(), tunnel.Module(s.Tunnels),
 			history.Module(history.Options{File: func() *trak.File { return s.Host.File().File }})},
 		Gate: approval.Gate,
 		Logf: logf,
 	})
+	close(opened)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open %s (is Sophie already running?): %w", data, err)
 	}
-	if err := s.Conns.Load(s.Host.File()); err != nil {
+	if err := s.Conns.Attach(s.Host); err != nil {
 		s.Host.Close()
 		return nil, err
 	}
-	// An output file of a remote run context is at the far end, not here.
-	s.Web = web.New(s.Host, web.Options{Open: func(ss *host.Session, file string) (*os.File, error) {
-		if len(s.Settings.Values(ss.Number()).Hops("run_context")) > 0 {
-			return nil, errors.New("this session's output is at the far end of its run context")
-		}
-		return os.Open(file)
-	}})
+	// web's own open, which refuses links; none for a session whose output
+	// is at the far end of its run context.
+	s.Web = web.New(s.Host, web.Options{Remote: func(ss *host.Session) bool { return remote(s.Settings.Values(ss.Number())) }})
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", s.Web))
 	mux.Handle("/api/history", history.Handler(s.Host.File().File))
@@ -147,27 +157,17 @@ func (s *Sophie) Close() error {
 	return err
 }
 
-// model is the model setting's connection; with none named, the first one
-// by name, looked up at each request, so a connection added later counts.
-func (s *Sophie) model(name string) (host.Model, error) {
-	if name != "" {
-		return s.Conns.Model(name)
-	}
-	return first{s.Conns}, nil
-}
+// remote says a session runs at the far end of hops: its output files and
+// its bash are there.
+func remote(v settings.Values) bool { return len(v.Hops("run_context")) > 0 }
 
-type first struct{ c *connections.Connections }
-
-func (m first) Chat(ctx context.Context, r host.Request, part func(string)) (host.Reply, error) {
-	all := m.c.List()
-	if len(all) == 0 {
-		return host.Reply{}, errors.New("no model connection: add one under Settings, Connections")
+// checkBash is the bash that checks an edit in approval mode: the one the
+// session's runner uses, or none for a remote session (approve says so).
+func checkBash(v settings.Values) string {
+	if remote(v) {
+		return ""
 	}
-	model, err := m.c.Model(all[0].Name)
-	if err != nil {
-		return host.Reply{}, err
-	}
-	return model.Chat(ctx, r, part)
+	return shell.LocalBash(shell.Programs{Bash: v["bash"]})
 }
 
 // ownFormat refuses a data file that the host would misread: one of the old
