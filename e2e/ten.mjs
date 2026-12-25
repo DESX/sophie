@@ -46,11 +46,17 @@ function helpers() {
     });
   };
   window.__onScreen = () => onScreen().map((r) => r.textContent);
-  window.__shown = (also = () => true) => new Promise((resolve) => {
+  // It gives up after 15 s, saying what is on screen, so a check never hangs.
+  window.__shown = (also = () => true) => new Promise((resolve, reject) => {
+    const t0 = performance.now();
     const look = () => {
       const rows = onScreen();
       if (rows.length && !rows.some((r) => r.classList.contains('b-wait')) && also(rows)) resolve(performance.now());
-      else requestAnimationFrame(look);
+      else if (performance.now() - t0 > 15000) {
+        const s = document.querySelector('#chat .b-scroller');
+        reject(new Error(`rows not shown in 15 s: ${rows.length} on screen, ${rows.filter((r) => r.classList.contains('b-wait')).length} waiting, ` +
+          `scrollTop ${Math.round(s?.scrollTop)} of ${s?.scrollHeight}, first ${JSON.stringify(rows[0]?.textContent.slice(0, 80) ?? null)}`));
+      } else requestAnimationFrame(look);
     };
     look();
   });
@@ -62,7 +68,7 @@ function helpers() {
 let server, stopping = false;
 const misses = [];
 const want = (cond, msg) => { if (!cond) misses.push(msg); };
-let browser;
+let browser, step = 'start';
 try {
   const made = Date.now();
   execFileSync('go', ['run', './e2e/gen', '-data', data, '-turns', String(turns)], { cwd: resolve(dirname(fileURLToPath(import.meta.url)), '..'), stdio: 'inherit' });
@@ -85,12 +91,14 @@ try {
   await page.waitForURL(base, { timeout: 5000 });
   const count = () => page.$$eval('#chat .b-win > article', (r) => r.length);
 
+  step = 'open';
   // open: from the navigation's start to the newest rows on screen
   await page.goto(base + '#1');
   const open = Math.round(await page.evaluate((n) => window.__shown((rows) => rows.some((r) => r.textContent.includes(`All ${n} steps are done.`))), turns));
   want(open < 1000, `open took ${open} ms`);
   let most = await count();
 
+  step = 'wheel';
   // scroll back by wheel
   const box = await page.$eval('#chat .b-scroller', (s) => { const b = s.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
   await page.mouse.move(box.x, box.y);
@@ -109,6 +117,7 @@ try {
   await sleep(200);
   const wheel = await gaps();
 
+  step = 'drag';
   // drag from the end to the start, as a thumb dragged over 2 s: one step a frame
   await page.click('#chat .b-latest');
   await page.evaluate(() => window.__shown());
@@ -131,6 +140,7 @@ try {
   want(top > 0, 'dragging to the start does not show the first turn');
   for (const [what, g] of [['wheel', wheel], ['drag', drag]]) want(g.median < 20 && g.p99 < 50, `${what}: frames median ${g.median} ms, 99% within ${g.p99} ms`);
 
+  step = 'jumps by the scrollbar';
   // jump anywhere by the scrollbar: from setting the place to its rows on screen
   const jumps = [];
   for (const f of [0.5, 0.1, 0.9, 0.33, 0.66, 0.02, 0.98, 0.25]) {
@@ -144,6 +154,7 @@ try {
     want(ms < 100, `a jump to ${Math.round(f * 100)}% took ${ms} ms`);
     most = Math.max(most, await count());
   }
+  step = 'jumps by the turn box';
   // and by the turn box
   const finds = [];
   for (const turn of [1234, 8765, 42, 5000].filter((t) => t < turns)) {
@@ -164,7 +175,7 @@ try {
   console.log(`  frames median/99%/worst: wheel ${wheel.median}/${wheel.p99}/${wheel.worst} ms (${wheel.n} frames), drag ${drag.median}/${drag.p99}/${drag.worst} ms (${drag.n} frames);`);
   console.log(`  jumps by the scrollbar ${jumps.join(' ')} ms, by the turn box ${finds.join(' ')} ms; at most ${most} rows in the page`);
 } catch (err) {
-  misses.push(String(err.message || err));
+  misses.push(`${step}: ${String(err.message || err).split('\n')[0]}`);
 } finally {
   stopping = true;
   await browser?.close();
