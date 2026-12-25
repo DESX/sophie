@@ -9,16 +9,20 @@
 <link rel="stylesheet" href="/widgets/bittle.css">
 <link rel="stylesheet" href="/widgets/chat.css">
 <link rel="stylesheet" href="/widgets/approve.css">
+<link rel="stylesheet" href="/widgets/tunnels.css">
 <link rel="stylesheet" href="style.css">
+<script type="module" src="/api/secret/secret.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header>
   <h1>Sophie</h1>
   <button type="button" aria-controls="new" aria-expanded="false">New session</button>
+  <button type="button" aria-controls="tunnels-panel" aria-expanded="true">Tunnels</button>
   <button type="button" aria-controls="settings" aria-expanded="false">Settings</button>
   <span id="link" role="status"></span>
 </header>
+<bittle-secret id="secret" src="/api/secret/"></bittle-secret>
 <section id="new" class="panel" aria-label="New session" hidden>
   <bittle-new-session id="new-form" fields="model workdir approve"></bittle-new-session>
 </section>
@@ -28,6 +32,9 @@
   <bittle-settings scope="defaults"></bittle-settings>
   <h2>Global</h2>
   <bittle-settings scope="global"></bittle-settings>
+</section>
+<section id="tunnels-panel" class="panel" aria-label="Tunnels">
+  <bittle-tunnels id="tunnels"></bittle-tunnels>
 </section>
 <main>
   <bittle-table id="sessions" src="/api/sessions" label="Sessions" search follow></bittle-table>

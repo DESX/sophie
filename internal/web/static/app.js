@@ -1,6 +1,7 @@
-// Sophie's page: the sessions table on the left; the picked session's status,
-// chat, approval and compose box on the right; the new-session form and the
-// settings on demand. Every part is a Bittle widget; this file only connects
+// Sophie's page: secret's questions above all; the tunnels, with the agent's
+// requests and their framed pages; the sessions table on the left; the picked
+// session's status, chat, approval and compose box on the right; the
+// new-session form and the settings on demand. Every part is a Bittle widget; this file only connects
 // them. The picked session is in the address, as #N.
 import { subscribe, connection } from '/widgets/client.js';
 import '/widgets/table.js';
@@ -11,6 +12,8 @@ import '/widgets/connections.js';
 import '/widgets/settings.js';
 import '/widgets/new-session.js';
 import '/widgets/approve.js';
+import '/widgets/frame.js';
+import '/widgets/tunnels.js';
 
 const $ = (id) => document.getElementById(id);
 const table = $('sessions');
