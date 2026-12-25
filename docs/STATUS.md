@@ -1,5 +1,21 @@
 # Status, 2026-12-24
 
+## Deployed
+
+The current build runs on the owner's machine, loopback only, at **http://127.0.0.1:7717/**, in its own tmux window `sophie-web`. It is not reachable from the network. Its data file holds two sessions: `ten thousand`, 10,000 turns written by `e2e/gen`, and `empty`. Its one connection, `local`, is a local model server with method `none`. To get in: `sophie -data FILE link` prints a one-time login link (FILE is that data file).
+
+Checked after the start, headless Chromium on the same machine (4 threads, load 15): the page came up in 439 ms; the 10,000-turn chat showed its latest rows in 1.8 s on the first open, while the file was still cold, and in 148 and 357 ms after that; history's last 50 items in under 1 ms. No console errors.
+
+## In four parts
+
+**Done.** Sophie is wiring and a page over Bittle's modules: host through settings, shell with secret's askpass, messaging, history, web, connections, settings, approve, tunnel and frame, guard, the widgets, and Bittle's cli as `sophie list|start|send|show|follow|stop|link`. Its own code is 450 Go lines of 600 and 138 page lines of 650 (FOUNDATION 6). Its old login code, composer, session list and dialogs are gone, and with them the note that kept a key's last 4 characters.
+
+**Actually run.** `go vet` for Linux and Windows, a Windows build, `go test ./...`; `e2e/run.mjs` (18 checks), `e2e/frame.mjs` (a hostile page on another loopback origin, a cross-site login link, guard's and the tunnel's framing rules) and `e2e/ten.mjs` (open 66 to 225 ms, frames 17 ms, jumps 5 to 81 ms, at most 21 rows), against a fake model, in headless Chromium on Linux; the deploy above. Details below.
+
+**Only read, not run.** Windows beyond the build; ssh, container and WSL run contexts and secret's questions with a real ssh; a tunnel proxying a real page (Bittle's own tunnel check covers the proxy); logins other than `none` against a real server (Bittle's connections tests cover them).
+
+**Not mature yet.** A real model has not answered through Sophie 0.2: the local server did not answer under load, so whether a model keeps the start-call rule here is untested (Bittle's own runs with qwen3.5:4b did). The jump target misses under load on 4 threads (NEEDS 7). Hiding, renaming and moving sessions have no controls yet (NEEDS 8), and there is no notification when a session goes idle (NEEDS 6). The ssh wiring, the default model and the settings CSS are Sophie's until Bittle has them (NEEDS 1, 4, 5). Old 0.1 data files are refused, not converted.
+
 Sophie 0.2 runs on Bittle's host and modules, Bittle `bad09e5` and trak `d014f89` (2.0.0), as `go.mod` says. It is seen in a real browser on Linux against a fake model; with a real model it has not answered yet (below). It compiles for Windows.
 
 ## Wired since, 2026-12-24 (Bittle `9bc4d72`, then `bad09e5`)
