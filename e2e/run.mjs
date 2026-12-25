@@ -246,12 +246,16 @@ try {
     await page.click('button[aria-controls=settings]');
   });
 
-  await check('in approval mode a program waits, and runs once approved', async () => {
+  await check('in approval mode a program waits, a bad edit is refused, and it runs once approved', async () => {
     const r = await api('settings/set', { method: 'POST', body: JSON.stringify({ scope: 'session', session: n, name: 'approve', value: 'true' }) });
     ok(r.ok, await r.text());
     await say('please approve this');
     await page.locator('#approve .b-head', { hasText: 'waits for your approval' }).waitFor();
     await shot('04-approval');
+    // An edit is checked with the session's bash: a syntax error is refused, and the job still waits.
+    const { pending } = await (await api(`approve/?session=${n}`)).json();
+    const bad = await api(`approve/decide?session=${n}`, { method: 'POST', body: JSON.stringify({ prompt: pending.prompt, decision: 'edit', text: 'if then' }) });
+    ok(bad.status === 422 && pending.checked, `an edit with a syntax error: ${bad.status} ${await bad.text()}, checked ${pending.checked}`);
     await page.locator('#approve button', { hasText: 'Approve' }).click();
     await chatHas('please approve this');
     // The record, not the chat, whose rows are virtualised: the job's own message.
@@ -262,7 +266,9 @@ try {
       await sleep(100);
     }
     await chatHas('Finished: 3 steps');
-    ok(await page.locator('#approve').isHidden(), 'the approval stays');
+    // Nothing waits; the decision is kept, folded, in the widget.
+    await page.locator('#approve .b-job').waitFor({ state: 'hidden' });
+    await page.locator('#approve .b-past summary', { hasText: 'Past decisions (1)' }).waitFor();
     await api('settings/reset', { method: 'POST', body: JSON.stringify({ scope: 'session', session: n, name: 'approve' }) });
   });
 
